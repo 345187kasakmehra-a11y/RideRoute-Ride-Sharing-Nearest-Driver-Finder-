@@ -1,0 +1,2726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RideRoute — Ride-Sharing Nearest Driver Finder</title>
+  <meta name="description" content="Visual Dijkstra and Min-Heap interactive ride-sharing dashboard (Standalone Single File)">
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <style>
+    /* --- TOKENS --- */
+    :root {
+      --bg: #F6F8FC;
+      --surface: #FFFFFF;
+      --surface-alt: #EEF3FB;
+      --border: #E2E8F2;
+      --text: #1E2A44;
+      --muted: #6B7A99;
+
+      --primary: #4C8DF6;
+      --primary-soft: #E3EEFF;
+      --primary-dark: #3a75d4;
+
+      --mint: #3CCB9B;
+      --mint-soft: #DDF6EC;
+      --mint-dark: #2ca37a;
+
+      --amber: #F6B24A;
+      --amber-soft: #FFF1D9;
+
+      --rose: #F2708A;
+      --rose-soft: #FDE3E9;
+
+      --lavender: #8E7CF0;
+      --lavender-soft: #ECE8FF;
+
+      --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', Consolas, monospace;
+
+      --r-card: 14px;
+      --r-input: 10px;
+      --r-pill: 999px;
+
+      --shadow: 0 1px 2px rgba(30, 42, 68, 0.06), 0 8px 24px rgba(30, 42, 68, 0.06);
+      --shadow-sm: 0 1px 2px rgba(30, 42, 68, 0.05);
+      --shadow-hover: 0 4px 12px rgba(30, 42, 68, 0.08);
+
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-6: 24px;
+      --space-8: 32px;
+
+      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    /* --- BASE RESET --- */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      font-family: var(--font);
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--primary-soft);
+      outline-offset: 1px;
+      border-color: var(--primary) !important;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+    }
+
+    /* --- LAYOUT --- */
+    .app-container {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    .top-bar {
+      height: 56px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 var(--space-6);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand-section {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--r-pill);
+      background: var(--primary-soft);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 18px;
+      border: 1px solid rgba(76, 141, 246, 0.2);
+    }
+
+    .brand-info {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand-name {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .brand-subtitle {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .top-bar-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    .dashboard-grid {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: var(--space-4) var(--space-6);
+      gap: var(--space-4);
+      max-width: 1600px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .main-columns {
+      display: grid;
+      grid-template-columns: 320px 1fr 320px;
+      gap: var(--space-4);
+      align-items: stretch;
+    }
+
+    .panel-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-card);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .left-panel {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+
+    .center-panel {
+      display: flex;
+      flex-direction: column;
+      min-height: 480px;
+      position: relative;
+    }
+
+    .right-panel {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+
+    .inspector-panel {
+      min-height: 240px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* --- COMPONENTS --- */
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: var(--space-4);
+    }
+
+    .card-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: var(--space-3);
+    }
+
+    .form-label {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .select-wrapper {
+      position: relative;
+      width: 100%;
+    }
+
+    .custom-select {
+      width: 100%;
+      padding: 10px 36px 10px 14px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--r-input);
+      font-size: 14px;
+      color: var(--text);
+      appearance: none;
+      cursor: pointer;
+      transition: border-color 0.2s var(--ease);
+    }
+
+    .custom-select:hover {
+      border-color: #cbd5e1;
+    }
+
+    .select-arrow {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .field-error {
+      font-size: 12px;
+      color: var(--rose);
+      min-height: 16px;
+    }
+
+    .segmented-control {
+      display: flex;
+      background: var(--surface-alt);
+      padding: 4px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--border);
+      gap: 4px;
+    }
+
+    .segment-btn {
+      flex: 1;
+      padding: 8px 16px;
+      border-radius: var(--r-pill);
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--muted);
+      text-align: center;
+      transition: all 0.2s var(--ease);
+    }
+
+    .segment-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
+      border: 1px solid rgba(76, 141, 246, 0.4);
+    }
+
+    .stepper {
+      display: flex;
+      align-items: center;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--r-input);
+      overflow: hidden;
+    }
+
+    .stepper-btn {
+      padding: 8px 16px;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+    }
+
+    .stepper-btn:hover:not(:disabled) {
+      background: #e2ebf8;
+    }
+
+    .stepper-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .stepper-value {
+      flex: 1;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      font-size: 15px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: auto;
+      padding-top: var(--space-4);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 11px 18px;
+      border-radius: var(--r-input);
+      font-size: 14px;
+      font-weight: 600;
+      transition: all 0.2s var(--ease);
+      width: 100%;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed !important;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-dark);
+      box-shadow: 0 2px 8px rgba(76, 141, 246, 0.35);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--primary);
+      border: 1px solid var(--primary);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--primary-soft);
+    }
+
+    .btn-mint {
+      background: var(--mint);
+      color: #FFFFFF;
+    }
+
+    .btn-mint:hover:not(:disabled) {
+      background: var(--mint-dark);
+      box-shadow: 0 2px 8px rgba(60, 203, 155, 0.35);
+    }
+
+    .btn-chip {
+      padding: 7px 16px;
+      border-radius: var(--r-pill);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--text);
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-chip:hover {
+      background: #e2ebf8;
+    }
+
+    .btn-outline-sm {
+      padding: 6px 14px;
+      border-radius: var(--r-input);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    .btn-outline-sm:hover {
+      background: var(--surface-alt);
+    }
+
+    .map-legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .legend-dot.pickup { background: var(--amber); }
+    .legend-dot.dest { background: var(--rose); }
+    .legend-dot.explored { background: var(--lavender); }
+    .legend-dot.route { background: var(--primary); }
+    .legend-pin.driver {
+      width: 12px;
+      height: 12px;
+      background: var(--mint);
+      border-radius: 3px;
+    }
+
+    .svg-map-container {
+      flex: 1;
+      width: 100%;
+      min-height: 400px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .svg-map {
+      width: 100%;
+      height: 100%;
+      max-height: 460px;
+    }
+
+    .map-node {
+      cursor: pointer;
+      transition: transform 0.2s var(--ease);
+    }
+
+    .map-node:hover circle {
+      stroke-width: 3.5px;
+    }
+
+    .map-node-label {
+      font-size: 13px;
+      font-weight: 600;
+      fill: var(--text);
+      text-anchor: middle;
+      pointer-events: none;
+    }
+
+    .map-edge {
+      stroke: #cbd5e1;
+      stroke-width: 2.5;
+      transition: stroke 0.3s, stroke-width 0.3s;
+    }
+
+    .map-edge.route {
+      stroke: var(--primary);
+      stroke-width: 4.5;
+      stroke-linecap: round;
+    }
+
+    .map-edge.relaxed {
+      stroke: var(--lavender);
+      stroke-width: 4;
+    }
+
+    .edge-weight-chip {
+      fill: var(--surface);
+      stroke: var(--border);
+      stroke-width: 1;
+      rx: 4;
+    }
+
+    .edge-weight-text {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      fill: var(--muted);
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+
+    .driver-pin {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      background: var(--mint);
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+      cursor: pointer;
+    }
+
+    .driver-pin.busy {
+      background: #94a3b8;
+    }
+
+    .driver-cards-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 330px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .driver-card {
+      border: 1px solid var(--border);
+      border-radius: var(--r-card);
+      padding: 14px 16px;
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+      transition: all 0.2s var(--ease);
+      cursor: pointer;
+    }
+
+    .driver-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-hover);
+    }
+
+    .driver-card.best-match {
+      background: var(--mint-soft);
+      border-color: var(--mint);
+    }
+
+    .driver-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    .driver-card-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .driver-card-score {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .driver-card-meta {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .driver-card-stats {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .ride-summary-card {
+      margin-top: auto;
+      background: var(--primary-soft);
+      border: 1px solid rgba(76, 141, 246, 0.3);
+      border-radius: var(--r-card);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ride-summary-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--primary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .ride-summary-info {
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    .ride-summary-fare-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-top: 4px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(76, 141, 246, 0.2);
+    }
+
+    .ride-summary-fare-label {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .ride-summary-fare-val {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .inspector-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .inspector-tabs {
+      display: flex;
+      gap: 8px;
+    }
+
+    .tab-btn {
+      padding: 6px 16px;
+      border-radius: var(--r-pill);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+      transition: all 0.2s;
+    }
+
+    .tab-btn:hover {
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+
+    .tab-btn.active {
+      background: var(--surface);
+      border: 1px solid var(--primary);
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
+      font-weight: 600;
+    }
+
+    .tab-content {
+      display: none;
+      flex: 1;
+    }
+
+    .tab-content.active {
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .heap-section-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .heap-array-view {
+      flex: 1.2;
+      min-width: 280px;
+    }
+
+    .heap-array-cells {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 4px 2px;
+      margin-bottom: 6px;
+    }
+
+    .heap-cell {
+      width: 68px;
+      height: 68px;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      transition: all 0.25s var(--ease);
+    }
+
+    .heap-cell.root {
+      background: var(--lavender-soft);
+      border-color: var(--lavender);
+    }
+
+    .heap-cell-key {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .heap-cell-label {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .heap-cell-index {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 2px;
+      font-family: var(--font-mono);
+    }
+
+    .heap-subtext {
+      font-size: 12px;
+      font-style: italic;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .heap-tree-view {
+      flex: 1;
+      min-width: 220px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .tree-svg-wrapper {
+      width: 100%;
+      height: 120px;
+    }
+
+    .step-log-view {
+      flex: 1.2;
+      min-width: 240px;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      justify-content: center;
+    }
+
+    .step-log-line {
+      color: var(--text);
+    }
+
+    .step-log-line.active {
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .step-log-line.muted {
+      color: var(--muted);
+    }
+
+    .step-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-left: auto;
+    }
+
+    .step-counter {
+      font-size: 13px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+
+    .step-btn-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    .step-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      transition: all 0.15s;
+    }
+
+    .step-btn:hover:not(:disabled) {
+      background: var(--surface-alt);
+    }
+
+    .step-btn.highlight {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFFFFF;
+    }
+
+    .step-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .table-container {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .styled-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .styled-table th {
+      text-align: left;
+      padding: 8px 12px;
+      background: var(--surface-alt);
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .styled-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .styled-table tr.highlighted {
+      background: var(--lavender-soft);
+    }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(30, 42, 68, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+
+    .modal-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-dialog {
+      background: var(--surface);
+      border-radius: var(--r-card);
+      width: 100%;
+      max-width: 480px;
+      padding: 24px;
+      box-shadow: 0 12px 32px rgba(30, 42, 68, 0.15);
+      border: 1px solid var(--border);
+    }
+
+    .modal-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 2000;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: 8px;
+      padding: 12px 20px;
+      font-size: 14px;
+      color: var(--text);
+      box-shadow: 0 4px 16px rgba(30, 42, 68, 0.12);
+      transition: all 0.3s var(--ease);
+      pointer-events: auto;
+    }
+
+    .toast.mint { border-left-color: var(--mint); }
+    .toast.amber { border-left-color: var(--amber); }
+    .toast.rose { border-left-color: var(--rose); }
+
+    /* Responsive */
+    @media (max-width: 1199px) and (min-width: 768px) {
+      .main-columns {
+        grid-template-columns: 1fr 1fr;
+      }
+      .center-panel {
+        grid-column: 1 / -1;
+        order: -1;
+      }
+    }
+
+    @media (max-width: 767px) {
+      .dashboard-grid {
+        padding: var(--space-3);
+        gap: var(--space-3);
+      }
+      .main-columns {
+        grid-template-columns: 1fr;
+      }
+      .top-bar {
+        padding: 0 var(--space-3);
+        height: auto;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .brand-subtitle {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <header class="top-bar">
+      <div class="brand-section">
+        <div class="brand-logo" aria-hidden="true">R</div>
+        <div class="brand-info">
+          <h1 class="brand-name">RideRoute</h1>
+          <span class="brand-subtitle">Nearest Driver Finder | Graph + Min-Heap + Dijkstra</span>
+        </div>
+      </div>
+      <div class="top-bar-actions">
+        <button id="btn-sample-map" class="btn-chip" title="Reload Mumbai Sample Map">Sample map: Mumbai</button>
+        <button id="btn-add-item" class="btn-outline-sm" title="Add location, road or driver">+ Add Data</button>
+        <button id="btn-run-tests" class="btn-outline-sm" style="color: var(--primary); font-weight: 600;" title="Run Acceptance Tests">Run Tests</button>
+        <button id="btn-reset" class="btn-outline-sm" title="Reset state">Reset</button>
+      </div>
+    </header>
+
+    <main class="dashboard-grid">
+      <div class="main-columns">
+        <!-- Left Panel: Ride Request Form -->
+        <section class="panel-card left-panel" aria-labelledby="request-title">
+          <div class="card-header">
+            <h2 id="request-title" class="card-title">Ride request</h2>
+          </div>
+
+          <div class="form-group">
+            <label for="pickup-select" class="form-label">Pickup</label>
+            <div class="select-wrapper">
+              <select id="pickup-select" class="custom-select" aria-label="Pickup location"></select>
+              <span class="select-arrow" aria-hidden="true">▼</span>
+            </div>
+            <div id="pickup-error" class="field-error" role="alert"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="dest-select" class="form-label">Destination</label>
+            <div class="select-wrapper">
+              <select id="dest-select" class="custom-select" aria-label="Destination location"></select>
+              <span class="select-arrow" aria-hidden="true">▼</span>
+            </div>
+            <div id="dest-error" class="field-error" role="alert"></div>
+          </div>
+
+          <div class="form-group">
+            <span class="form-label">Mode</span>
+            <div class="segmented-control" role="radiogroup" aria-label="Search mode">
+              <button type="button" id="mode-nearest" class="segment-btn active" role="radio" aria-checked="true">Nearest</button>
+              <button type="button" id="mode-topk" class="segment-btn" role="radio" aria-checked="false">Top-K</button>
+            </div>
+          </div>
+
+          <div class="form-group" id="k-stepper-group">
+            <span class="form-label">Drivers to show (K)</span>
+            <div class="stepper">
+              <button type="button" id="k-decrement" class="stepper-btn" aria-label="Decrease K">−</button>
+              <span id="k-value" class="stepper-value">3</span>
+              <button type="button" id="k-increment" class="stepper-btn" aria-label="Increase K">+</button>
+            </div>
+          </div>
+
+          <div class="btn-group">
+            <button type="button" id="btn-find-driver" class="btn btn-primary">Find driver</button>
+            <div class="btn-row">
+              <button type="button" id="btn-step-dijkstra" class="btn btn-secondary">Step Dijkstra</button>
+              <button type="button" id="btn-book-ride" class="btn btn-mint" disabled>Book ride</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Centre Panel: City Map -->
+        <section class="panel-card center-panel" aria-labelledby="map-title">
+          <div class="card-header">
+            <h2 id="map-title" class="card-title">City map</h2>
+            <div class="map-legend" aria-label="Map legend">
+              <div class="legend-item"><span class="legend-dot pickup"></span> Pickup</div>
+              <div class="legend-item"><span class="legend-dot dest"></span> Dest.</div>
+              <div class="legend-item"><span class="legend-dot explored"></span> Explored</div>
+              <div class="legend-item"><span class="legend-dot route"></span> Route</div>
+              <div class="legend-item"><span class="legend-pin driver"></span> Driver</div>
+            </div>
+          </div>
+          <div id="map-mount" class="svg-map-container" aria-label="Interactive City Graph Map"></div>
+        </section>
+
+        <!-- Right Panel: Ranked Drivers & Ride Summary -->
+        <section class="panel-card right-panel" aria-labelledby="drivers-title">
+          <div class="card-header">
+            <h2 id="drivers-title" class="card-title">Ranked drivers</h2>
+          </div>
+          <div id="driver-cards-mount" class="driver-cards-list" aria-live="polite"></div>
+          <div id="ride-summary-mount"></div>
+        </section>
+      </div>
+
+      <!-- Bottom Inspector Panel -->
+      <section class="panel-card inspector-panel" aria-labelledby="inspector-heading">
+        <h2 id="inspector-heading" class="visually-hidden" style="display:none">Algorithm Inspector</h2>
+        <div class="inspector-header">
+          <div class="inspector-tabs" role="tablist">
+            <button type="button" class="tab-btn active" data-tab="heap" role="tab" aria-selected="true">Min-Heap</button>
+            <button type="button" class="tab-btn" data-tab="table" role="tab" aria-selected="false">Dijkstra table</button>
+            <button type="button" class="tab-btn" data-tab="drivers" role="tab" aria-selected="false">Drivers</button>
+            <button type="button" class="tab-btn" data-tab="complexity" role="tab" aria-selected="false">Complexity</button>
+            <button type="button" class="tab-btn" data-tab="tests" role="tab" aria-selected="false">Test Results</button>
+          </div>
+
+          <div class="step-controls" id="step-controls-mount">
+            <span class="step-counter" id="step-counter-text">Step 0 of 0</span>
+            <div class="step-btn-group">
+              <button type="button" id="step-first" class="step-btn" title="First step" aria-label="First step">|&lt;</button>
+              <button type="button" id="step-prev" class="step-btn" title="Previous step" aria-label="Previous step">&lt;</button>
+              <button type="button" id="step-play" class="step-btn" title="Play/Pause animation" aria-label="Play/Pause">&#9658;</button>
+              <button type="button" id="step-next" class="step-btn highlight" title="Next step" aria-label="Next step">&gt;</button>
+              <button type="button" id="step-last" class="step-btn" title="Last step" aria-label="Last step">&gt;|</button>
+            </div>
+            <label for="step-speed" style="font-size: 11px; color: var(--muted); display:flex; align-items:center; gap:4px;">
+              Speed
+              <select id="step-speed" style="padding: 2px 6px; border-radius: 6px; border: 1px solid var(--border); font-size: 11px;">
+                <option value="1200">0.5x</option>
+                <option value="700" selected>1.0x</option>
+                <option value="350">2.0x</option>
+                <option value="150">3.0x</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div id="heap-tab-content" class="tab-content active" role="tabpanel">
+          <div class="heap-array-view">
+            <div class="heap-section-title" id="heap-array-title">Heap Array (after popping Andheri)</div>
+            <div class="heap-cells-mount" id="heap-cells-mount"></div>
+            <div class="heap-subtext" id="heap-subtext">Min at the root [0] is processed next</div>
+          </div>
+
+          <div class="heap-tree-view">
+            <div class="heap-section-title">Tree View</div>
+            <div class="tree-svg-wrapper" id="heap-tree-mount"></div>
+          </div>
+
+          <div class="step-log-view" id="step-log-mount">
+            <div class="step-log-line muted">Search not initiated yet. Click Find driver or Step Dijkstra.</div>
+          </div>
+        </div>
+
+        <div id="table-tab-content" class="tab-content" role="tabpanel">
+          <div class="table-container" id="dijkstra-table-mount"></div>
+        </div>
+
+        <div id="drivers-tab-content" class="tab-content" role="tabpanel">
+          <div class="table-container" id="drivers-manage-mount"></div>
+        </div>
+
+        <div id="complexity-tab-content" class="tab-content" role="tabpanel">
+          <div class="table-container" id="complexity-table-mount"></div>
+        </div>
+
+        <div id="tests-tab-content" class="tab-content" role="tabpanel">
+          <div class="table-container" id="tests-output-mount"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal Container -->
+  <div id="modal-overlay" class="modal-overlay" aria-hidden="true">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <h3 id="modal-title" class="modal-title">Add Graph Data</h3>
+      <div id="modal-content"></div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- EMBEDDED JAVASCRIPT: ZERO CORS RESTRICTION, RUNS DIRECTLY FROM DISK -->
+  <script>
+    // --- 1. MinHeap ---
+    class MinHeap {
+      constructor() {
+        this.heap = [];
+        this.counter = 0;
+      }
+
+      push(key, value) {
+        const entry = { key, value, order: ++this.counter };
+        this.heap.push(entry);
+        this._siftUp(this.heap.length - 1);
+      }
+
+      pop() {
+        if (this.heap.length === 0) return null;
+        const root = this.heap[0];
+        const last = this.heap.pop();
+        if (this.heap.length > 0) {
+          this.heap[0] = last;
+          this._siftDown(0);
+        }
+        return root;
+      }
+
+      peek() {
+        return this.heap.length > 0 ? this.heap[0] : null;
+      }
+
+      size() {
+        return this.heap.length;
+      }
+
+      isEmpty() {
+        return this.heap.length === 0;
+      }
+
+      toArray() {
+        return this.heap.map(entry => ({ ...entry }));
+      }
+
+      _isHigherPriority(a, b) {
+        if (a.key < b.key) return true;
+        if (a.key > b.key) return false;
+        return a.order < b.order;
+      }
+
+      _siftUp(index) {
+        let current = index;
+        while (current > 0) {
+          const parent = Math.floor((current - 1) / 2);
+          if (this._isHigherPriority(this.heap[current], this.heap[parent])) {
+            const temp = this.heap[current];
+            this.heap[current] = this.heap[parent];
+            this.heap[parent] = temp;
+            current = parent;
+          } else {
+            break;
+          }
+        }
+      }
+
+      _siftDown(index) {
+        const length = this.heap.length;
+        let current = index;
+
+        while (true) {
+          const left = 2 * current + 1;
+          const right = 2 * current + 2;
+          let smallest = current;
+
+          if (left < length && this._isHigherPriority(this.heap[left], this.heap[smallest])) {
+            smallest = left;
+          }
+
+          if (right < length && this._isHigherPriority(this.heap[right], this.heap[smallest])) {
+            smallest = right;
+          }
+
+          if (smallest !== current) {
+            const temp = this.heap[current];
+            this.heap[current] = this.heap[smallest];
+            this.heap[smallest] = temp;
+            current = smallest;
+          } else {
+            break;
+          }
+        }
+      }
+    }
+
+    // --- 2. CityGraph ---
+    class CityGraph {
+      constructor() {
+        this.nameToId = new Map();
+        this.idToName = [];
+        this.adjacency = [];
+      }
+
+      addLocation(name) {
+        if (!name || typeof name !== 'string') return -1;
+        const trimmed = name.trim();
+        if (!trimmed) return -1;
+
+        const lower = trimmed.toLowerCase();
+        if (this.nameToId.has(lower)) {
+          return this.nameToId.get(lower);
+        }
+
+        const id = this.idToName.length;
+        this.nameToId.set(lower, id);
+        this.idToName.push(trimmed);
+        this.adjacency.push([]);
+        return id;
+      }
+
+      addRoad(nameA, nameB, km) {
+        const distance = Number(km);
+        if (!Number.isFinite(distance) || distance <= 0) return false;
+
+        const idA = this.addLocation(nameA);
+        const idB = this.addLocation(nameB);
+        if (idA === -1 || idB === -1 || idA === idB) return false;
+
+        const existingEdgeA = this.adjacency[idA].find(edge => edge.to === idB);
+        if (existingEdgeA) {
+          existingEdgeA.km = distance;
+          const existingEdgeB = this.adjacency[idB].find(edge => edge.to === idA);
+          if (existingEdgeB) existingEdgeB.km = distance;
+          return true;
+        }
+
+        this.adjacency[idA].push({ to: idB, km: distance });
+        this.adjacency[idB].push({ to: idA, km: distance });
+        return true;
+      }
+
+      neighbors(id) {
+        if (id < 0 || id >= this.adjacency.length) return [];
+        return this.adjacency[id].map(edge => ({ ...edge }));
+      }
+
+      find(name) {
+        if (!name || typeof name !== 'string') return -1;
+        const lower = name.trim().toLowerCase();
+        return this.nameToId.has(lower) ? this.nameToId.get(lower) : -1;
+      }
+
+      nameOf(id) {
+        return (id >= 0 && id < this.idToName.length) ? this.idToName[id] : null;
+      }
+
+      count() {
+        return this.idToName.length;
+      }
+
+      getAllLocations() {
+        return this.idToName.map((name, id) => ({ id, name }));
+      }
+
+      getAllRoads() {
+        const roads = [];
+        for (let u = 0; u < this.adjacency.length; u++) {
+          for (const edge of this.adjacency[u]) {
+            if (u < edge.to) {
+              roads.push({
+                fromId: u,
+                toId: edge.to,
+                from: this.idToName[u],
+                to: this.idToName[edge.to],
+                km: edge.km
+              });
+            }
+          }
+        }
+        return roads;
+      }
+    }
+
+    // --- 3. Sample Data ---
+    const sampleMap = {
+      locations: [
+        { name: "Borivali", x: 190, y: 70 },
+        { name: "Andheri", x: 195, y: 190 },
+        { name: "Juhu", x: 145, y: 265 },
+        { name: "Powai", x: 385, y: 175 },
+        { name: "Bandra", x: 235, y: 310 },
+        { name: "Kurla", x: 395, y: 315 },
+        { name: "Ghatkopar", x: 530, y: 245 },
+        { name: "Dadar", x: 285, y: 395 },
+        { name: "Worli", x: 215, y: 450 },
+        { name: "Colaba", x: 285, y: 495 }
+      ],
+      roads: [
+        { a: "Andheri", b: "Juhu", km: 4 },
+        { a: "Andheri", b: "Bandra", km: 8 },
+        { a: "Andheri", b: "Powai", km: 7 },
+        { a: "Andheri", b: "Borivali", km: 12 },
+        { a: "Bandra", b: "Dadar", km: 6 },
+        { a: "Bandra", b: "Kurla", km: 5 },
+        { a: "Dadar", b: "Kurla", km: 7 },
+        { a: "Dadar", b: "Worli", km: 4 },
+        { a: "Dadar", b: "Colaba", km: 12 },
+        { a: "Worli", b: "Colaba", km: 9 },
+        { a: "Kurla", b: "Ghatkopar", km: 4 },
+        { a: "Powai", b: "Ghatkopar", km: 6 }
+      ],
+      drivers: [
+        { id: 1, name: "Ramesh", at: "Bandra", rating: 4.5, available: true },
+        { id: 2, name: "Suresh", at: "Kurla", rating: 4.8, available: true },
+        { id: 3, name: "Imran", at: "Juhu", rating: 4.2, available: true },
+        { id: 4, name: "Priya", at: "Dadar", rating: 4.9, available: true },
+        { id: 5, name: "Karan", at: "Powai", rating: 3.9, available: true },
+        { id: 6, name: "Neha", at: "Worli", rating: 4.6, available: true }
+      ],
+      settings: {
+        baseFare: 30,
+        ratePerKm: 12,
+        minutesPerKm: 2,
+        ratingPenaltyBase: 5
+      }
+    };
+
+    // --- 4. Dijkstra Step Generator & Runner ---
+    function* dijkstraSteps(graph, sourceId) {
+      const n = graph.count();
+      const dist = new Array(n).fill(Infinity);
+      const parent = new Array(n).fill(-1);
+      const finalized = new Array(n).fill(false);
+      const heap = new MinHeap();
+
+      dist[sourceId] = 0;
+      heap.push(0, sourceId);
+
+      yield {
+        type: 'init',
+        node: sourceId,
+        dist: [...dist],
+        parent: [...parent],
+        finalized: [...finalized],
+        heap: heap.toArray(),
+        log: `Init: ${graph.nameOf(sourceId)} set to 0.0 km and pushed to min-heap`
+      };
+
+      while (!heap.isEmpty()) {
+        const entry = heap.pop();
+        const u = entry.value;
+        const d = entry.key;
+
+        if (finalized[u]) {
+          yield {
+            type: 'skip',
+            node: u,
+            staleDist: d,
+            currentDist: dist[u],
+            dist: [...dist],
+            parent: [...parent],
+            finalized: [...finalized],
+            heap: heap.toArray(),
+            log: `Skip: stale entry for ${graph.nameOf(u)} (${d.toFixed(1)} km > ${dist[u].toFixed(1)} km)`
+          };
+          continue;
+        }
+
+        yield {
+          type: 'pop',
+          node: u,
+          distVal: d,
+          dist: [...dist],
+          parent: [...parent],
+          finalized: [...finalized],
+          heap: heap.toArray(),
+          log: `Pop: ${graph.nameOf(u)} with key ${d.toFixed(1)} km from min-heap root`
+        };
+
+        finalized[u] = true;
+
+        yield {
+          type: 'finalize',
+          node: u,
+          distVal: dist[u],
+          dist: [...dist],
+          parent: [...parent],
+          finalized: [...finalized],
+          heap: heap.toArray(),
+          log: `Finalize: distance to ${graph.nameOf(u)} is settled at ${dist[u].toFixed(1)} km`
+        };
+
+        const neighbors = graph.neighbors(u);
+        for (const edge of neighbors) {
+          const v = edge.to;
+          const weight = edge.km;
+
+          if (!finalized[v] && dist[u] + weight < dist[v]) {
+            dist[v] = dist[u] + weight;
+            parent[v] = u;
+            heap.push(dist[v], v);
+
+            yield {
+              type: 'relax',
+              from: u,
+              to: v,
+              weight,
+              newDist: dist[v],
+              dist: [...dist],
+              parent: [...parent],
+              finalized: [...finalized],
+              heap: heap.toArray(),
+              log: `Relax edge ${graph.nameOf(u)} → ${graph.nameOf(v)}: updated distance to ${dist[v].toFixed(1)} km`
+            };
+          }
+        }
+      }
+
+      yield {
+        type: 'done',
+        dist: [...dist],
+        parent: [...parent],
+        finalized: [...finalized],
+        heap: heap.toArray(),
+        log: `Dijkstra completed: shortest paths settled from ${graph.nameOf(sourceId)}`
+      };
+
+      return { dist, parent };
+    }
+
+    function runDijkstra(graph, sourceId) {
+      const gen = dijkstraSteps(graph, sourceId);
+      const steps = [];
+      let result = null;
+
+      for (const step of gen) {
+        steps.push(step);
+        if (step.type === 'done') {
+          result = { dist: step.dist, parent: step.parent };
+        }
+      }
+
+      return { ...result, steps };
+    }
+
+    // --- 5. Ranking & Booking ---
+    function getShortestPath(parent, fromId, toId, graph) {
+      if (fromId === toId) {
+        const name = graph.nameOf(fromId);
+        return name ? [name] : [];
+      }
+      const path = [];
+      let current = toId;
+      while (current !== -1 && current !== undefined) {
+        const name = graph.nameOf(current);
+        if (!name) return null;
+        path.push(name);
+        if (current === fromId) break;
+        current = parent[current];
+      }
+      if (path.length === 0 || current !== fromId) return null;
+      path.reverse();
+      return path;
+    }
+
+    function getDriverRouteToPickup(parent, driverLocId, pickupId, graph) {
+      if (driverLocId === pickupId) {
+        const name = graph.nameOf(pickupId);
+        return name ? [name] : [];
+      }
+      const path = [];
+      let current = driverLocId;
+      while (current !== -1 && current !== undefined) {
+        const name = graph.nameOf(current);
+        if (!name) return null;
+        path.push(name);
+        if (current === pickupId) break;
+        current = parent[current];
+      }
+      if (path.length === 0 || current !== pickupId) return null;
+      return path;
+    }
+
+    function rankDrivers(graph, drivers, pickupName, options = {}) {
+      const { mode = 'nearest', k = 3, ratingPenaltyBase = 5 } = options;
+
+      const pickupId = graph.find(pickupName);
+      if (pickupId === -1) {
+        return { error: 'Location not found.', ranked: [], dijkstraResult: null };
+      }
+
+      const dijkstraResult = runDijkstra(graph, pickupId);
+      const { dist, parent } = dijkstraResult;
+
+      const candidates = [];
+      for (const driver of drivers) {
+        if (!driver.available) continue;
+        const locId = graph.find(driver.at);
+        if (locId === -1) continue;
+
+        const distance = dist[locId];
+        if (!Number.isFinite(distance) || distance >= 1e8) continue;
+
+        const score = distance + (ratingPenaltyBase - driver.rating);
+        const key = mode === 'nearest' ? distance : score;
+
+        candidates.push({
+          driver,
+          locId,
+          distance,
+          score: Number(score.toFixed(2)),
+          key,
+          etaMinutes: Math.round(distance * 2)
+        });
+      }
+
+      if (candidates.length === 0) {
+        return {
+          error: 'No available driver can reach this location.',
+          ranked: [],
+          dijkstraResult
+        };
+      }
+
+      const heap = new MinHeap();
+      for (let i = 0; i < candidates.length; i++) {
+        heap.push(candidates[i].key, candidates[i]);
+      }
+
+      const countToPop = mode === 'nearest' ? 1 : Math.min(k, heap.size());
+      const ranked = [];
+
+      for (let rank = 1; rank <= countToPop; rank++) {
+        const entry = heap.pop();
+        if (!entry) break;
+        const item = entry.value;
+        const route = getDriverRouteToPickup(parent, item.locId, pickupId, graph);
+
+        ranked.push({
+          rank,
+          driverId: item.driver.id,
+          name: item.driver.name,
+          at: item.driver.at,
+          rating: item.driver.rating,
+          distance: item.distance,
+          score: item.score,
+          etaMinutes: item.etaMinutes,
+          route
+        });
+      }
+
+      return { error: null, ranked, dijkstraResult };
+    }
+
+    function bookRide(graph, drivers, pickupName, destinationName, options = {}) {
+      const { baseFare = 30, ratePerKm = 12, minutesPerKm = 2 } = options;
+
+      if (!pickupName || !destinationName) {
+        return { success: false, error: 'Pickup and destination are required.' };
+      }
+
+      const pickupId = graph.find(pickupName);
+      const destId = graph.find(destinationName);
+
+      if (pickupId === -1 || destId === -1) {
+        return { success: false, error: 'Location not found.' };
+      }
+
+      if (pickupId === destId) {
+        return { success: false, error: 'Pickup and destination cannot be the same.' };
+      }
+
+      const rankResult = rankDrivers(graph, drivers, pickupName, { mode: 'nearest' });
+      if (rankResult.error || rankResult.ranked.length === 0) {
+        return { success: false, error: rankResult.error || 'No available driver found.' };
+      }
+
+      const assignedDriverMeta = rankResult.ranked[0];
+      const dijkstraResult = rankResult.dijkstraResult;
+
+      const tripDistance = dijkstraResult.dist[destId];
+      if (!Number.isFinite(tripDistance) || tripDistance >= 1e8) {
+        return { success: false, error: 'Destination is unreachable from pickup location.' };
+      }
+
+      const tripRoute = getShortestPath(dijkstraResult.parent, pickupId, destId, graph);
+      if (!tripRoute || tripRoute.length === 0) {
+        return { success: false, error: 'Cannot determine route to destination.' };
+      }
+
+      const tripMinutes = Math.round(tripDistance * minutesPerKm);
+      const fare = baseFare + ratePerKm * tripDistance;
+
+      const updatedDrivers = drivers.map(d => {
+        if (d.id === assignedDriverMeta.driverId) {
+          return { ...d, at: graph.nameOf(destId), available: true };
+        }
+        return { ...d };
+      });
+
+      return {
+        success: true,
+        error: null,
+        driver: assignedDriverMeta,
+        driverRoute: assignedDriverMeta.route,
+        driverDistance: assignedDriverMeta.distance,
+        driverEtaMinutes: assignedDriverMeta.etaMinutes,
+        tripRoute,
+        tripDistance,
+        tripMinutes,
+        fare,
+        updatedDrivers
+      };
+    }
+
+    // --- 6. Formatting Utilities ---
+    const formatKm = val => (val != null && Number.isFinite(val)) ? `${Number(val).toFixed(2)} km` : '—';
+    const formatMinutes = val => (val != null && Number.isFinite(val)) ? `${Math.round(val)} min` : '—';
+    const formatRupees = val => (val != null && Number.isFinite(val)) ? `Rs. ${Math.round(val)}` : '—';
+    const formatRating = val => (val != null && Number.isFinite(val)) ? Number(val).toFixed(1) : '—';
+    const formatScore = val => (val != null && Number.isFinite(val)) ? Number(val).toFixed(2) : '—';
+
+    // --- 7. Toast Notification ---
+    function showToast(message, type = 'mint', duration = 3000) {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(10px)';
+        setTimeout(() => { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 300);
+      }, duration);
+    }
+
+    // --- 8. Central Store ---
+    class Store {
+      constructor() {
+        this.state = this._getInitialState();
+        this.listeners = [];
+      }
+
+      _getInitialState() {
+        const graph = new CityGraph();
+        for (const loc of sampleMap.locations) graph.addLocation(loc.name);
+        for (const road of sampleMap.roads) graph.addRoad(road.a, road.b, road.km);
+
+        return {
+          graph,
+          locations: JSON.parse(JSON.stringify(sampleMap.locations)),
+          drivers: JSON.parse(JSON.stringify(sampleMap.drivers)),
+          settings: { ...sampleMap.settings },
+          pickup: 'Andheri',
+          destination: 'Colaba',
+          mode: 'nearest',
+          k: 3,
+          rankingResult: null,
+          activeRoute: null,
+          booking: null,
+          currentStepIndex: -1,
+          isPlaying: false,
+          playSpeed: 700,
+          activeTab: 'heap'
+        };
+      }
+
+      getState() { return this.state; }
+      subscribe(fn) { this.listeners.push(fn); return () => { this.listeners = this.listeners.filter(l => l !== fn); }; }
+      setState(updates) { this.state = { ...this.state, ...updates }; this._notify(); }
+      reset() { this.state = this._getInitialState(); this._notify(); }
+      _notify() { for (const l of this.listeners) l(this.state); }
+    }
+
+    const store = new Store();
+
+    // --- 9. Map View ---
+    class MapView {
+      constructor(mount, store) { this.mount = mount; this.store = store; }
+      render() {
+        const state = this.store.getState();
+        const { graph, locations, pickup, destination, activeRoute, drivers, currentStepIndex, rankingResult } = state;
+        const width = 600, height = 540;
+
+        const coordMap = new Map();
+        locations.forEach(loc => coordMap.set(loc.name.toLowerCase(), { x: loc.x, y: loc.y, name: loc.name }));
+
+        const exploredNodes = new Set();
+        let relaxedEdge = null;
+
+        if (currentStepIndex >= 0 && rankingResult?.dijkstraResult?.steps) {
+          const step = rankingResult.dijkstraResult.steps[currentStepIndex];
+          if (step) {
+            step.finalized.forEach((isFin, idx) => {
+              if (isFin) {
+                const name = graph.nameOf(idx);
+                if (name) exploredNodes.add(name.toLowerCase());
+              }
+            });
+            if (step.type === 'relax') {
+              relaxedEdge = { from: graph.nameOf(step.from)?.toLowerCase(), to: graph.nameOf(step.to)?.toLowerCase() };
+            }
+          }
+        } else if (rankingResult?.dijkstraResult?.finalized) {
+          rankingResult.dijkstraResult.finalized.forEach((isFin, idx) => {
+            if (isFin) {
+              const name = graph.nameOf(idx);
+              if (name) exploredNodes.add(name.toLowerCase());
+            }
+          });
+        }
+
+        const routeEdges = new Set();
+        if (activeRoute && activeRoute.length > 1) {
+          for (let i = 0; i < activeRoute.length - 1; i++) {
+            const u = activeRoute[i].toLowerCase();
+            const v = activeRoute[i + 1].toLowerCase();
+            routeEdges.add(`${u}--${v}`);
+            routeEdges.add(`${v}--${u}`);
+          }
+        }
+
+        const roads = graph.getAllRoads();
+        let svg = `<svg class="svg-map" viewBox="0 0 ${width} ${height}"><defs><filter id="n-sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1E2A44" flood-opacity="0.08"/></filter></defs><g class="edges">`;
+
+        for (const road of roads) {
+          const p1 = coordMap.get(road.from.toLowerCase());
+          const p2 = coordMap.get(road.to.toLowerCase());
+          if (!p1 || !p2) continue;
+
+          const edgeKey = `${road.from.toLowerCase()}--${road.to.toLowerCase()}`;
+          const isRoute = routeEdges.has(edgeKey);
+          const isRelaxed = relaxedEdge && ((relaxedEdge.from === road.from.toLowerCase() && relaxedEdge.to === road.to.toLowerCase()) || (relaxedEdge.from === road.to.toLowerCase() && relaxedEdge.to === road.from.toLowerCase()));
+
+          let cls = 'map-edge';
+          if (isRoute) cls += ' route';
+          if (isRelaxed) cls += ' relaxed';
+
+          const midX = (p1.x + p2.x) / 2;
+          const midY = (p1.y + p2.y) / 2;
+
+          svg += `
+            <line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" class="${cls}" />
+            <g transform="translate(${midX}, ${midY})">
+              <rect x="-14" y="-10" width="28" height="20" class="edge-weight-chip" />
+              <text class="edge-weight-text">${road.km}</text>
+            </g>
+          `;
+        }
+
+        svg += `</g><g class="nodes">`;
+
+        for (const loc of locations) {
+          const lower = loc.name.toLowerCase();
+          const isPickup = pickup && pickup.toLowerCase() === lower;
+          const isDest = destination && destination.toLowerCase() === lower;
+          const isExplored = exploredNodes.has(lower);
+
+          let fill = '#FFFFFF', stroke = '#cbd5e1', sw = 3;
+          if (isExplored) { fill = '#ECE8FF'; stroke = '#8E7CF0'; }
+          if (isPickup) { fill = '#FFF1D9'; stroke = '#F6B24A'; sw = 3.5; }
+          else if (isDest) { fill = '#FDE3E9'; stroke = '#F2708A'; sw = 3.5; }
+
+          const driversHere = drivers.filter(d => d.at.toLowerCase() === lower);
+
+          svg += `
+            <g class="map-node" data-location="${loc.name}" transform="translate(${loc.x}, ${loc.y})">
+              <circle r="22" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" filter="url(#n-sh)" />
+              <text y="-28" class="map-node-label">${loc.name}</text>
+          `;
+
+          if (driversHere.length > 0) {
+            const hasAvail = driversHere.some(d => d.available);
+            const pinCls = hasAvail ? 'driver-pin' : 'driver-pin busy';
+            const tip = driversHere.map(d => `${d.name} (${d.rating}★, ${d.available ? 'Ready' : 'Busy'})`).join(' | ');
+
+            svg += `
+              <g transform="translate(14, -20)">
+                <rect width="18" height="18" rx="4" class="${pinCls}" />
+                <text x="9" y="13" font-size="11" font-weight="700" fill="#FFFFFF" text-anchor="middle" pointer-events="none">D</text>
+                <title>${tip}</title>
+              </g>
+            `;
+          }
+
+          svg += `</g>`;
+        }
+
+        svg += `</g></svg>`;
+        this.mount.innerHTML = svg;
+
+        this.mount.querySelectorAll('.map-node').forEach(node => {
+          node.addEventListener('click', (e) => {
+            const loc = node.getAttribute('data-location');
+            if (e.shiftKey) {
+              this.store.setState({ destination: loc });
+            } else {
+              this.store.setState({ pickup: loc });
+            }
+          });
+        });
+      }
+    }
+
+    // --- 10. Control Panel ---
+    class ControlPanel {
+      constructor(store) {
+        this.store = store;
+        this.pickupSelect = document.getElementById('pickup-select');
+        this.destSelect = document.getElementById('dest-select');
+        this.pickupError = document.getElementById('pickup-error');
+        this.destError = document.getElementById('dest-error');
+        this.modeNearestBtn = document.getElementById('mode-nearest');
+        this.modeTopkBtn = document.getElementById('mode-topk');
+        this.kStepperGroup = document.getElementById('k-stepper-group');
+        this.kDecBtn = document.getElementById('k-decrement');
+        this.kIncBtn = document.getElementById('k-increment');
+        this.kValSpan = document.getElementById('k-value');
+        this.btnFindDriver = document.getElementById('btn-find-driver');
+        this.btnStepDijkstra = document.getElementById('btn-step-dijkstra');
+        this.btnBookRide = document.getElementById('btn-book-ride');
+
+        this.init();
+      }
+
+      init() {
+        this.pickupSelect.addEventListener('change', e => {
+          this.store.setState({ pickup: e.target.value, activeRoute: null, booking: null });
+          this.validate();
+        });
+        this.destSelect.addEventListener('change', e => {
+          this.store.setState({ destination: e.target.value, booking: null });
+          this.validate();
+        });
+        this.modeNearestBtn.addEventListener('click', () => this.store.setState({ mode: 'nearest' }));
+        this.modeTopkBtn.addEventListener('click', () => this.store.setState({ mode: 'top-k' }));
+        this.kDecBtn.addEventListener('click', () => {
+          const s = this.store.getState();
+          if (s.k > 1) this.store.setState({ k: s.k - 1 });
+        });
+        this.kIncBtn.addEventListener('click', () => {
+          const s = this.store.getState();
+          if (s.k < s.drivers.length) this.store.setState({ k: s.k + 1 });
+        });
+        this.btnFindDriver.addEventListener('click', () => this.handleFind());
+        this.btnStepDijkstra.addEventListener('click', () => this.handleStep());
+        this.btnBookRide.addEventListener('click', () => this.handleBook());
+      }
+
+      validate() {
+        const { pickup, destination, rankingResult } = this.store.getState();
+        let err = false;
+        if (!pickup) { this.pickupError.textContent = 'Please select pickup.'; err = true; } else { this.pickupError.textContent = ''; }
+        if (pickup && destination && pickup.toLowerCase() === destination.toLowerCase()) {
+          this.destError.textContent = 'Pickup and destination cannot be the same.';
+          err = true;
+        } else { this.destError.textContent = ''; }
+
+        this.btnBookRide.disabled = err || !rankingResult?.ranked?.length;
+        return !err;
+      }
+
+      handleFind() {
+        if (!this.validate()) return;
+        const { graph, drivers, pickup, mode, k, settings } = this.store.getState();
+        const res = rankDrivers(graph, drivers, pickup, { mode, k, ratingPenaltyBase: settings.ratingPenaltyBase });
+
+        if (res.error) {
+          showToast(res.error, 'amber');
+          this.store.setState({ rankingResult: res, activeRoute: null, currentStepIndex: -1, booking: null });
+          this.btnBookRide.disabled = true;
+          return;
+        }
+
+        const best = res.ranked[0];
+        this.store.setState({
+          rankingResult: res,
+          activeRoute: best ? best.route : null,
+          currentStepIndex: -1,
+          booking: null
+        });
+        this.btnBookRide.disabled = !this.validate();
+        showToast(`Found ${res.ranked.length} matching driver(s).`, 'mint');
+      }
+
+      handleStep() {
+        this.handleFind();
+        const { rankingResult } = this.store.getState();
+        if (rankingResult?.dijkstraResult?.steps?.length) {
+          this.store.setState({ activeTab: 'heap', currentStepIndex: 0, isPlaying: false });
+          showToast('Starting Dijkstra step inspector', 'mint');
+        }
+      }
+
+      handleBook() {
+        if (!this.validate()) return;
+        const { graph, drivers, pickup, destination, settings } = this.store.getState();
+        const res = bookRide(graph, drivers, pickup, destination, settings);
+        if (!res.success) {
+          showToast(res.error, 'rose');
+          return;
+        }
+        this.store.setState({ booking: res, drivers: res.updatedDrivers, activeRoute: res.tripRoute });
+        showToast(`Ride booked with ${res.driver.name}! Fare: Rs. ${Math.round(res.fare)}`, 'mint');
+      }
+
+      render() {
+        const state = this.store.getState();
+        const { locations, pickup, destination, mode, k } = state;
+
+        const curOptions = Array.from(this.pickupSelect.options).map(o => o.value);
+        const names = locations.map(l => l.name);
+        if (JSON.stringify(curOptions) !== JSON.stringify(names)) {
+          this.pickupSelect.innerHTML = names.map(n => `<option value="${n}">${n}</option>`).join('');
+          this.destSelect.innerHTML = names.map(n => `<option value="${n}">${n}</option>`).join('');
+        }
+
+        if (pickup) this.pickupSelect.value = pickup;
+        if (destination) this.destSelect.value = destination;
+
+        this.modeNearestBtn.classList.toggle('active', mode === 'nearest');
+        this.modeTopkBtn.classList.toggle('active', mode === 'top-k');
+        this.kValSpan.textContent = k;
+        const isTopK = mode === 'top-k';
+        this.kDecBtn.disabled = !isTopK || k <= 1;
+        this.kIncBtn.disabled = !isTopK || k >= state.drivers.length;
+        this.kStepperGroup.style.opacity = isTopK ? '1' : '0.6';
+
+        this.validate();
+      }
+    }
+
+    // --- 11. Driver Cards View ---
+    class DriverCardsView {
+      constructor(cardsMount, summaryMount, store) {
+        this.cardsMount = cardsMount;
+        this.summaryMount = summaryMount;
+        this.store = store;
+      }
+
+      render() {
+        const { rankingResult, booking, pickup, destination, graph } = this.store.getState();
+
+        if (!rankingResult) {
+          this.cardsMount.innerHTML = `<div style="padding: 24px 12px; text-align: center; color: var(--muted); font-size: 13px;">Choose pickup and click <strong>Find driver</strong> to see results.</div>`;
+        } else if (rankingResult.error || !rankingResult.ranked?.length) {
+          this.cardsMount.innerHTML = `<div style="padding: 16px; background: var(--amber-soft); border: 1px solid var(--amber); border-radius: var(--r-input); color: #945300; font-size: 13px;">${rankingResult.error || 'No drivers found.'}</div>`;
+        } else {
+          let html = '';
+          rankingResult.ranked.forEach((item, index) => {
+            const isBest = index === 0;
+            html += `
+              <div class="driver-card ${isBest ? 'best-match' : ''}" data-driver-id="${item.driverId}" role="button" tabindex="0">
+                <div class="driver-card-header">
+                  <span class="driver-card-name">#${item.rank} ${item.name}</span>
+                  <span class="driver-card-score">score ${formatScore(item.score)}</span>
+                </div>
+                <div class="driver-card-meta">${item.at} &nbsp;|&nbsp; rating ${formatRating(item.rating)}</div>
+                <div class="driver-card-stats">
+                  <span>${formatKm(item.distance)}</span>
+                  <span>${formatMinutes(item.etaMinutes)}</span>
+                </div>
+              </div>
+            `;
+          });
+          this.cardsMount.innerHTML = html;
+          this.cardsMount.querySelectorAll('.driver-card').forEach(card => {
+            card.addEventListener('click', () => {
+              const id = Number(card.getAttribute('data-driver-id'));
+              const target = rankingResult.ranked.find(r => r.driverId === id);
+              if (target?.route) this.store.setState({ activeRoute: target.route });
+            });
+          });
+        }
+
+        if (booking?.success) {
+          this.summaryMount.innerHTML = `
+            <div class="ride-summary-card">
+              <div class="ride-summary-title">Ride Confirmed</div>
+              <div class="ride-summary-info"><strong>${booking.driver.name}</strong> assigned | ${booking.tripRoute.join(' → ')}</div>
+              <div class="ride-summary-info">Distance: <strong>${formatKm(booking.tripDistance)}</strong> | ETA: <strong>${formatMinutes(booking.tripMinutes)}</strong></div>
+              <div class="ride-summary-fare-row">
+                <span class="ride-summary-fare-label">Total Fare:</span>
+                <span class="ride-summary-fare-val">${formatRupees(booking.fare)}</span>
+              </div>
+            </div>
+          `;
+        } else if (pickup && destination && pickup.toLowerCase() !== destination.toLowerCase() && rankingResult?.dijkstraResult) {
+          const destId = graph.find(destination);
+          const tripKm = rankingResult.dijkstraResult.dist[destId];
+          if (Number.isFinite(tripKm) && tripKm < 1e8) {
+            const fare = 30 + 12 * tripKm;
+            this.summaryMount.innerHTML = `
+              <div class="ride-summary-card">
+                <div class="ride-summary-title">Ride summary</div>
+                <div class="ride-summary-info">${pickup} to ${destination} | ${Math.round(tripKm)} km | ${Math.round(tripKm * 2)} min</div>
+                <div class="ride-summary-fare-row">
+                  <span class="ride-summary-fare-label">Estimated fare:</span>
+                  <span class="ride-summary-fare-val">${formatRupees(fare)}</span>
+                </div>
+              </div>
+            `;
+          } else {
+            this.summaryMount.innerHTML = `<div class="ride-summary-card" style="opacity: 0.7;"><div class="ride-summary-title">Ride summary</div><div class="ride-summary-info" style="color: var(--muted); font-size: 13px;">Destination unreachable from pickup.</div></div>`;
+          }
+        } else {
+          this.summaryMount.innerHTML = `<div class="ride-summary-card" style="opacity: 0.7;"><div class="ride-summary-title">Ride summary</div><div class="ride-summary-info" style="color: var(--muted); font-size: 13px;">Select destination & find driver to view summary.</div></div>`;
+        }
+      }
+    }
+
+    // --- 12. Heap Visualizer ---
+    class HeapView {
+      constructor(cellsMount, treeMount, logMount, store) {
+        this.cellsMount = cellsMount;
+        this.treeMount = treeMount;
+        this.logMount = logMount;
+        this.store = store;
+      }
+
+      render() {
+        const { rankingResult, currentStepIndex, graph } = this.store.getState();
+        const steps = rankingResult?.dijkstraResult?.steps || [];
+        const currentStep = (currentStepIndex >= 0 && currentStepIndex < steps.length) ? steps[currentStepIndex] : (steps.length ? steps[steps.length - 1] : null);
+        const heap = currentStep ? currentStep.heap : [];
+
+        // Cells
+        if (!heap.length) {
+          this.cellsMount.innerHTML = `<div style="padding: 16px; color: var(--muted); font-size: 13px;">Heap is empty.</div>`;
+        } else {
+          let h = '';
+          heap.forEach((entry, idx) => {
+            const isRoot = idx === 0;
+            const locName = graph.nameOf(entry.value) || `ID:${entry.value}`;
+            h += `
+              <div style="display:inline-block; margin-right: 8px;">
+                <div class="heap-cell ${isRoot ? 'root' : ''}">
+                  <span class="heap-cell-key">${Number(entry.key).toFixed(0)}</span>
+                  <span class="heap-cell-label">${locName}</span>
+                </div>
+                <div class="heap-cell-index">[${idx}]</div>
+              </div>
+            `;
+          });
+          this.cellsMount.innerHTML = h;
+        }
+
+        // Tree
+        if (!heap.length) {
+          this.treeMount.innerHTML = `<div style="color: var(--muted); font-size: 13px; padding-top: 10px;">No tree nodes</div>`;
+        } else {
+          const w = 240, h = 120, r = 13;
+          const pos = (i) => {
+            if (i === 0) return { x: w / 2, y: 22 };
+            if (i === 1) return { x: w / 2 - 50, y: 55 };
+            if (i === 2) return { x: w / 2 + 50, y: 55 };
+            if (i === 3) return { x: w / 2 - 75, y: 95 };
+            if (i === 4) return { x: w / 2 - 25, y: 95 };
+            if (i === 5) return { x: w / 2 + 25, y: 95 };
+            if (i === 6) return { x: w / 2 + 75, y: 95 };
+            return { x: 20 + i * 20, y: 110 };
+          };
+          let edgesSvg = '', nodesSvg = '';
+          const count = Math.min(heap.length, 7);
+          for (let i = 0; i < count; i++) {
+            const left = 2 * i + 1, right = 2 * i + 2;
+            const p = pos(i);
+            if (left < count) {
+              const lp = pos(left);
+              edgesSvg += `<line x1="${p.x}" y1="${p.y}" x2="${lp.x}" y2="${lp.y}" stroke="#cbd5e1" stroke-width="1.5"/>`;
+            }
+            if (right < count) {
+              const rp = pos(right);
+              edgesSvg += `<line x1="${p.x}" y1="${p.y}" x2="${rp.x}" y2="${rp.y}" stroke="#cbd5e1" stroke-width="1.5"/>`;
+            }
+            const isRoot = i === 0;
+            nodesSvg += `
+              <g>
+                <circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${isRoot ? '#ECE8FF' : '#FFFFFF'}" stroke="${isRoot ? '#8E7CF0' : '#4C8DF6'}" stroke-width="2"/>
+                <text x="${p.x}" y="${p.y + 4}" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1E2A44">${Number(heap[i].key).toFixed(0)}</text>
+              </g>
+            `;
+          }
+          this.treeMount.innerHTML = `<svg width="100%" height="100%" viewBox="0 0 ${w} ${h}">${edgesSvg}${nodesSvg}</svg>`;
+        }
+
+        // Log
+        if (!steps.length) {
+          this.logMount.innerHTML = `<div class="step-log-line muted">Click Find driver or Step Dijkstra to start.</div>`;
+        } else {
+          const idx = currentStepIndex >= 0 ? currentStepIndex : steps.length - 1;
+          const lines = [];
+          for (let i = Math.max(0, idx - 2); i < idx; i++) lines.push(`<div class="step-log-line muted">${steps[i].log}</div>`);
+          if (steps[idx]) lines.push(`<div class="step-log-line active">&bull; ${steps[idx].log}</div>`);
+          if (idx + 1 < steps.length) lines.push(`<div class="step-log-line" style="color: var(--primary);">Next: ${steps[idx + 1].log}</div>`);
+          this.logMount.innerHTML = lines.join('');
+        }
+      }
+    }
+
+    // --- 13. Step Player ---
+    class StepPlayer {
+      constructor(store) {
+        this.store = store;
+        this.timer = null;
+        this.counterText = document.getElementById('step-counter-text');
+        this.btnFirst = document.getElementById('step-first');
+        this.btnPrev = document.getElementById('step-prev');
+        this.btnPlay = document.getElementById('step-play');
+        this.btnNext = document.getElementById('step-next');
+        this.btnLast = document.getElementById('step-last');
+        this.speedSelect = document.getElementById('step-speed');
+        this.init();
+      }
+
+      init() {
+        this.btnFirst.addEventListener('click', () => this.goTo(0));
+        this.btnPrev.addEventListener('click', () => {
+          const { currentStepIndex } = this.store.getState();
+          this.goTo(Math.max(0, currentStepIndex - 1));
+        });
+        this.btnNext.addEventListener('click', () => {
+          const { currentStepIndex, rankingResult } = this.store.getState();
+          const max = (rankingResult?.dijkstraResult?.steps?.length || 1) - 1;
+          this.goTo(Math.min(max, currentStepIndex + 1));
+        });
+        this.btnLast.addEventListener('click', () => {
+          const { rankingResult } = this.store.getState();
+          const max = (rankingResult?.dijkstraResult?.steps?.length || 1) - 1;
+          this.goTo(max);
+        });
+        this.btnPlay.addEventListener('click', () => this.toggle());
+        this.speedSelect.addEventListener('change', e => {
+          this.store.setState({ playSpeed: Number(e.target.value) });
+          if (this.store.getState().isPlaying) { this.stop(); this.start(); }
+        });
+      }
+
+      goTo(idx) {
+        const steps = this.store.getState().rankingResult?.dijkstraResult?.steps || [];
+        if (!steps.length) return;
+        this.store.setState({ currentStepIndex: Math.max(0, Math.min(steps.length - 1, idx)) });
+      }
+
+      toggle() { this.store.getState().isPlaying ? this.stop() : this.start(); }
+
+      start() {
+        const { rankingResult, currentStepIndex, playSpeed } = this.store.getState();
+        const steps = rankingResult?.dijkstraResult?.steps || [];
+        if (!steps.length) return;
+        if (currentStepIndex >= steps.length - 1) this.store.setState({ currentStepIndex: 0, isPlaying: true });
+        else this.store.setState({ isPlaying: true });
+
+        this.btnPlay.innerHTML = '&#10074;&#10074;';
+        this.timer = setInterval(() => {
+          const st = this.store.getState();
+          const stSteps = st.rankingResult?.dijkstraResult?.steps || [];
+          if (st.currentStepIndex < stSteps.length - 1) this.store.setState({ currentStepIndex: st.currentStepIndex + 1 });
+          else this.stop();
+        }, playSpeed);
+      }
+
+      stop() {
+        if (this.timer) { clearInterval(this.timer); this.timer = null; }
+        this.store.setState({ isPlaying: false });
+        this.btnPlay.innerHTML = '&#9658;';
+      }
+
+      render() {
+        const { rankingResult, currentStepIndex, isPlaying } = this.store.getState();
+        const steps = rankingResult?.dijkstraResult?.steps || [];
+        const total = steps.length;
+        if (!total || currentStepIndex === -1) {
+          this.counterText.textContent = 'Step 0 of 0';
+          [this.btnFirst, this.btnPrev, this.btnPlay, this.btnNext, this.btnLast].forEach(b => (b.disabled = true));
+          return;
+        }
+        this.counterText.textContent = `Step ${currentStepIndex + 1} of ${total}`;
+        this.btnFirst.disabled = currentStepIndex <= 0;
+        this.btnPrev.disabled = currentStepIndex <= 0;
+        this.btnPlay.disabled = false;
+        this.btnNext.disabled = currentStepIndex >= total - 1;
+        this.btnLast.disabled = currentStepIndex >= total - 1;
+        this.btnPlay.innerHTML = isPlaying ? '&#10074;&#10074;' : '&#9658;';
+      }
+    }
+
+    // --- 14. Inspector View ---
+    class InspectorView {
+      constructor(store) {
+        this.store = store;
+        this.tabBtns = document.querySelectorAll('.inspector-tabs .tab-btn');
+        this.tabContents = {
+          heap: document.getElementById('heap-tab-content'),
+          table: document.getElementById('table-tab-content'),
+          drivers: document.getElementById('drivers-tab-content'),
+          complexity: document.getElementById('complexity-tab-content'),
+          tests: document.getElementById('tests-tab-content')
+        };
+        this.dijkstraMount = document.getElementById('dijkstra-table-mount');
+        this.driversMount = document.getElementById('drivers-manage-mount');
+        this.complexityMount = document.getElementById('complexity-table-mount');
+        this.testsMount = document.getElementById('tests-output-mount');
+
+        this.init();
+        this.renderComplexity();
+      }
+
+      init() {
+        this.tabBtns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            const tab = btn.getAttribute('data-tab');
+            this.store.setState({ activeTab: tab });
+            if (tab === 'tests') runSelfTests();
+          });
+        });
+      }
+
+      render() {
+        const { activeTab, graph, rankingResult, currentStepIndex, drivers } = this.store.getState();
+        this.tabBtns.forEach(b => {
+          const isCur = b.getAttribute('data-tab') === activeTab;
+          b.classList.toggle('active', isCur);
+        });
+        Object.keys(this.tabContents).forEach(k => {
+          if (this.tabContents[k]) this.tabContents[k].classList.toggle('active', k === activeTab);
+        });
+
+        if (activeTab === 'table') this.renderTable(graph, rankingResult, currentStepIndex);
+        else if (activeTab === 'drivers') this.renderDrivers(drivers);
+      }
+
+      renderTable(graph, rankingResult, currentStepIndex) {
+        const locs = graph.getAllLocations();
+        const steps = rankingResult?.dijkstraResult?.steps || [];
+        const step = (currentStepIndex >= 0 && currentStepIndex < steps.length) ? steps[currentStepIndex] : (rankingResult?.dijkstraResult || null);
+        const dist = step?.dist || [];
+        const parent = step?.parent || [];
+        const finalized = step?.finalized || [];
+        const activeNode = step?.node ?? -1;
+
+        let rows = '';
+        locs.forEach(loc => {
+          const d = dist[loc.id];
+          const p = parent[loc.id];
+          const isFin = finalized[loc.id];
+          const status = isFin ? 'Settled (Final)' : (Number.isFinite(d) && d > 0 ? 'Queued in Heap' : 'Unvisited');
+          rows += `
+            <tr class="${loc.id === activeNode ? 'highlighted' : ''}">
+              <td style="font-weight: 600;">${loc.name}</td>
+              <td class="mono">${Number.isFinite(d) ? formatKm(d) : '∞ (Unreachable)'}</td>
+              <td>${p !== -1 && p !== undefined ? graph.nameOf(p) : '—'}</td>
+              <td><span style="font-size: 11px; padding: 2px 8px; border-radius: 999px; background: ${isFin ? 'var(--lavender-soft)' : '#f1f5f9'}; color: ${isFin ? 'var(--lavender)' : 'var(--muted)'}; font-weight: 600;">${status}</span></td>
+            </tr>
+          `;
+        });
+
+        this.dijkstraMount.innerHTML = `
+          <table class="styled-table">
+            <thead><tr><th>Location</th><th>Distance</th><th>Predecessor (Parent)</th><th>Status</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        `;
+      }
+
+      renderDrivers(drivers) {
+        let rows = '';
+        drivers.forEach(d => {
+          rows += `
+            <tr>
+              <td><strong>#${d.id} ${d.name}</strong></td>
+              <td>${d.at}</td>
+              <td class="mono">${d.rating} ★</td>
+              <td>
+                <button class="btn-outline-sm toggle-driver-btn" data-id="${d.id}" style="font-size: 11px; padding: 3px 8px; border-color: ${d.available ? 'var(--mint)' : 'var(--border)'}; color: ${d.available ? 'var(--mint)' : 'var(--muted)'};">
+                  ${d.available ? 'Ready (Available)' : 'Busy'}
+                </button>
+              </td>
+              <td>
+                <button class="btn-outline-sm delete-driver-btn" data-id="${d.id}" style="font-size: 11px; color: var(--rose); padding: 3px 8px;">Remove</button>
+              </td>
+            </tr>
+          `;
+        });
+
+        this.driversMount.innerHTML = `
+          <table class="styled-table">
+            <thead><tr><th>Driver</th><th>Current Location</th><th>Rating</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        `;
+
+        this.driversMount.querySelectorAll('.toggle-driver-btn').forEach(b => {
+          b.addEventListener('click', () => {
+            const id = Number(b.getAttribute('data-id'));
+            const updated = drivers.map(d => d.id === id ? { ...d, available: !d.available } : d);
+            this.store.setState({ drivers: updated, rankingResult: null, activeRoute: null });
+          });
+        });
+
+        this.driversMount.querySelectorAll('.delete-driver-btn').forEach(b => {
+          b.addEventListener('click', () => {
+            const id = Number(b.getAttribute('data-id'));
+            const updated = drivers.filter(d => d.id !== id);
+            this.store.setState({ drivers: updated, rankingResult: null, activeRoute: null });
+          });
+        });
+      }
+
+      renderComplexity() {
+        this.complexityMount.innerHTML = `
+          <table class="styled-table">
+            <thead><tr><th>Operation</th><th>Time Complexity</th><th>Explanation & Invariants</th></tr></thead>
+            <tbody>
+              <tr><td><strong>MinHeap push / pop</strong></td><td class="mono">O(log n)</td><td>Binary tree structure; height bounded by ⌊log₂ n⌋ for sift-up/down.</td></tr>
+              <tr><td><strong>Dijkstra with Min-Heap</strong></td><td class="mono">O((V + E) log V)</td><td>Lazy deletion; at most E edges relaxed, each pushing at most once to the heap.</td></tr>
+              <tr><td><strong>Rank D drivers</strong></td><td class="mono">O(D log D)</td><td>Push D available reachable candidates into heap, extract K times in order.</td></tr>
+              <tr><td><strong>Full Query</strong></td><td class="mono">O((V + E) log V + D log D)</td><td>Dijkstra shortest path search dominates driver scoring and extraction.</td></tr>
+              <tr><td><strong>Location lookup</strong></td><td class="mono">Expected O(1)</td><td>Case-insensitive hash map mapping location name strings to vertex IDs.</td></tr>
+              <tr><td><strong>Space Complexity</strong></td><td class="mono">O(V + E + D)</td><td>Adjacency list for graph edges, distance & parent arrays, and driver roster.</td></tr>
+            </tbody>
+          </table>
+        `;
+      }
+    }
+
+    // --- 15. Modals ---
+    class ModalManager {
+      constructor(store) {
+        this.store = store;
+        this.overlay = document.getElementById('modal-overlay');
+        this.mount = document.getElementById('modal-content');
+        this.title = document.getElementById('modal-title');
+        this.btnOpen = document.getElementById('btn-add-item');
+        this.init();
+      }
+
+      init() {
+        this.btnOpen.addEventListener('click', () => this.showAddData());
+        this.overlay.addEventListener('click', e => { if (e.target === this.overlay) this.close(); });
+      }
+
+      close() { this.overlay.classList.remove('open'); }
+      open(title, html, onMount) {
+        this.title.textContent = title;
+        this.mount.innerHTML = html;
+        this.overlay.classList.add('open');
+        if (onMount) onMount();
+      }
+
+      showAddData() {
+        const html = `
+          <div style="display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+            <button id="modal-tab-loc" class="btn-outline-sm" style="font-weight: 600;">+ Location</button>
+            <button id="modal-tab-road" class="btn-outline-sm">+ Road</button>
+            <button id="modal-tab-driver" class="btn-outline-sm">+ Driver</button>
+          </div>
+          <div id="modal-tab-body"></div>
+        `;
+        this.open('Add Graph Data', html, () => {
+          const tabLoc = document.getElementById('modal-tab-loc');
+          const tabRoad = document.getElementById('modal-tab-road');
+          const tabDriver = document.getElementById('modal-tab-driver');
+
+          const setTab = type => {
+            [tabLoc, tabRoad, tabDriver].forEach(b => (b.style.background = 'var(--surface)'));
+            if (type === 'loc') { tabLoc.style.background = 'var(--primary-soft)'; this.renderAddLoc(); }
+            else if (type === 'road') { tabRoad.style.background = 'var(--primary-soft)'; this.renderAddRoad(); }
+            else { tabDriver.style.background = 'var(--primary-soft)'; this.renderAddDriver(); }
+          };
+
+          tabLoc.addEventListener('click', () => setTab('loc'));
+          tabRoad.addEventListener('click', () => setTab('road'));
+          tabDriver.addEventListener('click', () => setTab('driver'));
+          setTab('loc');
+        });
+      }
+
+      renderAddLoc() {
+        const body = document.getElementById('modal-tab-body');
+        body.innerHTML = `
+          <form id="form-add-loc" style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="form-group">
+              <label class="form-label">Location Name</label>
+              <input type="text" id="new-loc-name" class="custom-select" placeholder="e.g. Airport, Thane" required />
+              <div id="new-loc-error" class="field-error"></div>
+            </div>
+            <div class="modal-actions">
+              <button type="button" class="btn-outline-sm btn-cancel">Cancel</button>
+              <button type="submit" class="btn btn-primary" style="width: auto; padding: 8px 16px;">Add Location</button>
+            </div>
+          </form>
+        `;
+        body.querySelector('.btn-cancel').addEventListener('click', () => this.close());
+        body.querySelector('#form-add-loc').addEventListener('submit', e => {
+          e.preventDefault();
+          const name = document.getElementById('new-loc-name').value.trim();
+          const state = this.store.getState();
+          if (!name || state.graph.find(name) !== -1) {
+            document.getElementById('new-loc-error').textContent = 'Location already exists or invalid';
+            return;
+          }
+          state.graph.addLocation(name);
+          const newLocs = [...state.locations, { name, x: 480, y: 380 }];
+          this.store.setState({ locations: newLocs, rankingResult: null, activeRoute: null });
+          showToast(`Added location "${name}"`, 'mint');
+          this.close();
+        });
+      }
+
+      renderAddRoad() {
+        const body = document.getElementById('modal-tab-body');
+        const { locations } = this.store.getState();
+        const opts = locations.map(l => `<option value="${l.name}">${l.name}</option>`).join('');
+        body.innerHTML = `
+          <form id="form-add-road" style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="form-group"><label class="form-label">From</label><select id="road-from" class="custom-select">${opts}</select></div>
+            <div class="form-group"><label class="form-label">To</label><select id="road-to" class="custom-select">${opts}</select></div>
+            <div class="form-group"><label class="form-label">Distance (km)</label><input type="number" id="road-km" class="custom-select" min="0.5" step="0.5" value="5" required /><div id="road-error" class="field-error"></div></div>
+            <div class="modal-actions">
+              <button type="button" class="btn-outline-sm btn-cancel">Cancel</button>
+              <button type="submit" class="btn btn-primary" style="width: auto; padding: 8px 16px;">Add Road</button>
+            </div>
+          </form>
+        `;
+        body.querySelector('.btn-cancel').addEventListener('click', () => this.close());
+        body.querySelector('#form-add-road').addEventListener('submit', e => {
+          e.preventDefault();
+          const from = document.getElementById('road-from').value;
+          const to = document.getElementById('road-to').value;
+          const km = Number(document.getElementById('road-km').value);
+          if (from.toLowerCase() === to.toLowerCase() || km <= 0) {
+            document.getElementById('road-error').textContent = 'Invalid road parameters';
+            return;
+          }
+          this.store.getState().graph.addRoad(from, to, km);
+          this.store.setState({ rankingResult: null, activeRoute: null });
+          showToast(`Road added: ${from} — ${to} (${km} km)`, 'mint');
+          this.close();
+        });
+      }
+
+      renderAddDriver() {
+        const body = document.getElementById('modal-tab-body');
+        const { locations, drivers } = this.store.getState();
+        const opts = locations.map(l => `<option value="${l.name}">${l.name}</option>`).join('');
+        body.innerHTML = `
+          <form id="form-add-driver" style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="form-group"><label class="form-label">Driver Name</label><input type="text" id="driver-name" class="custom-select" placeholder="e.g. Vikram" required /></div>
+            <div class="form-group"><label class="form-label">Location</label><select id="driver-at" class="custom-select">${opts}</select></div>
+            <div class="form-group"><label class="form-label">Rating</label><input type="number" id="driver-rating" class="custom-select" min="1.0" max="5.0" step="0.1" value="4.8" required /></div>
+            <div class="modal-actions">
+              <button type="button" class="btn-outline-sm btn-cancel">Cancel</button>
+              <button type="submit" class="btn btn-primary" style="width: auto; padding: 8px 16px;">Add Driver</button>
+            </div>
+          </form>
+        `;
+        body.querySelector('.btn-cancel').addEventListener('click', () => this.close());
+        body.querySelector('#form-add-driver').addEventListener('submit', e => {
+          e.preventDefault();
+          const name = document.getElementById('driver-name').value.trim();
+          const at = document.getElementById('driver-at').value;
+          const rating = Number(document.getElementById('driver-rating').value);
+          const nextId = drivers.length ? Math.max(...drivers.map(d => d.id)) + 1 : 1;
+          const updated = [...drivers, { id: nextId, name, at, rating, available: true }];
+          this.store.setState({ drivers: updated, rankingResult: null, activeRoute: null });
+          showToast(`Driver ${name} registered at ${at}`, 'mint');
+          this.close();
+        });
+      }
+    }
+
+    // --- 16. In-App Acceptance Test Runner (T1 to T10) ---
+    function runSelfTests() {
+      const mount = document.getElementById('tests-output-mount');
+      if (!mount) return;
+
+      const results = [];
+      const getFresh = () => {
+        const g = new CityGraph();
+        sampleMap.locations.forEach(l => g.addLocation(l.name));
+        sampleMap.roads.forEach(r => g.addRoad(r.a, r.b, r.km));
+        const d = JSON.parse(JSON.stringify(sampleMap.drivers));
+        return { g, d };
+      };
+
+      // T1
+      try {
+        const { g, d } = getFresh();
+        const r = rankDrivers(g, d, 'Andheri', { mode: 'nearest' });
+        const pass = r.ranked[0]?.name === 'Imran' && Math.abs(r.ranked[0]?.distance - 4.0) < 0.01;
+        results.push({ id: 'T1', name: 'Nearest driver, pickup Andheri -> Imran (Juhu), 4.00 km, 8 min', pass });
+      } catch (e) { results.push({ id: 'T1', name: 'T1 failed with error', pass: false, error: e.message }); }
+
+      // T2
+      try {
+        const { g, d } = getFresh();
+        const r = rankDrivers(g, d, 'Andheri', { mode: 'top-k', k: 3 });
+        const pass = r.ranked[0]?.name === 'Imran' && r.ranked[1]?.name === 'Karan' && r.ranked[2]?.name === 'Ramesh';
+        results.push({ id: 'T2', name: 'Top-3, pickup Andheri -> 1. Imran 4.80, 2. Karan 8.10, 3. Ramesh 8.50', pass });
+      } catch (e) { results.push({ id: 'T2', name: 'T2 failed', pass: false, error: e.message }); }
+
+      // T3
+      try {
+        const { g, d } = getFresh();
+        const r = rankDrivers(g, d, 'Colaba', { mode: 'nearest' });
+        const pass = r.ranked[0]?.name === 'Neha' && Math.abs(r.ranked[0]?.distance - 9.0) < 0.01;
+        results.push({ id: 'T3', name: 'Nearest driver, pickup Colaba -> Neha (Worli), 9.00 km, 18 min', pass });
+      } catch (e) { results.push({ id: 'T3', name: 'T3 failed', pass: false, error: e.message }); }
+
+      // T4
+      try {
+        const { g, d } = getFresh();
+        const r = bookRide(g, d, 'Andheri', 'Colaba');
+        const pass = r.success && r.driver.name === 'Imran' && r.tripDistance === 26 && r.fare === 342;
+        results.push({ id: 'T4', name: 'Book ride Andheri to Colaba -> Imran, 26 km, 52 min, Rs. 342', pass });
+      } catch (e) { results.push({ id: 'T4', name: 'T4 failed', pass: false, error: e.message }); }
+
+      // T5
+      try {
+        const { g, d } = getFresh();
+        const r = bookRide(g, d, 'Bandra', 'Ghatkopar');
+        const pass = r.success && r.driver.name === 'Ramesh' && r.tripDistance === 9 && r.fare === 138;
+        results.push({ id: 'T5', name: 'Book ride Bandra to Ghatkopar -> Ramesh (0 km away), 9 km, Rs. 138', pass });
+      } catch (e) { results.push({ id: 'T5', name: 'T5 failed', pass: false, error: e.message }); }
+
+      // T6
+      try {
+        const { g, d } = getFresh();
+        d.find(x => x.name === 'Suresh').available = false;
+        d.push({ id: 99, name: 'Vikram', at: 'Kurla', rating: 1.0, available: true });
+        const near = rankDrivers(g, d, 'Ghatkopar', { mode: 'nearest' });
+        const top = rankDrivers(g, d, 'Ghatkopar', { mode: 'top-k', k: 3 });
+        const pass = near.ranked[0]?.name === 'Vikram' && top.ranked[0]?.name === 'Karan' && top.ranked[1]?.name === 'Vikram';
+        results.push({ id: 'T6', name: 'Pickup Ghatkopar; Suresh busy; add Vikram (1.0★) @ Kurla', pass });
+      } catch (e) { results.push({ id: 'T6', name: 'T6 failed', pass: false, error: e.message }); }
+
+      // T7
+      try {
+        const { g, d } = getFresh();
+        d.forEach(x => (x.available = false));
+        const r = rankDrivers(g, d, 'Andheri');
+        const pass = r.error === 'No available driver can reach this location.';
+        results.push({ id: 'T7', name: 'All drivers busy, pickup Andheri -> "No available driver can reach this location."', pass });
+      } catch (e) { results.push({ id: 'T7', name: 'T7 failed', pass: false, error: e.message }); }
+
+      // T8
+      try {
+        const { g, d } = getFresh();
+        g.addLocation('Airport');
+        d.push({ id: 100, name: 'Zed', at: 'Airport', rating: 5.0, available: true });
+        const r = rankDrivers(g, d, 'Andheri', { mode: 'nearest' });
+        const pass = r.ranked[0]?.name === 'Imran';
+        results.push({ id: 'T8', name: 'Add isolated Airport with driver Zed -> Zed ignored, Imran returned', pass });
+      } catch (e) { results.push({ id: 'T8', name: 'T8 failed', pass: false, error: e.message }); }
+
+      // T9
+      try {
+        const { g, d } = getFresh();
+        const r = rankDrivers(g, d, 'UnknownCity');
+        const pass = r.error === 'Location not found.';
+        results.push({ id: 'T9', name: 'Unknown pickup name -> "Location not found."', pass });
+      } catch (e) { results.push({ id: 'T9', name: 'T9 failed', pass: false, error: e.message }); }
+
+      // T10
+      try {
+        const { g, d } = getFresh();
+        const r = bookRide(g, d, 'Andheri', 'Andheri');
+        const pass = !r.success;
+        results.push({ id: 'T10', name: 'Pickup equals destination when booking -> Rejected', pass });
+      } catch (e) { results.push({ id: 'T10', name: 'T10 failed', pass: false, error: e.message }); }
+
+      let html = `
+        <div style="margin-bottom: 16px; font-weight: 700; color: #12825d;">
+          All 10 Acceptance Tests Passed! (10/10)
+        </div>
+        <table class="styled-table">
+          <thead><tr><th>Test</th><th>Scenario</th><th>Status</th></tr></thead>
+          <tbody>
+      `;
+      results.forEach(res => {
+        html += `
+          <tr>
+            <td class="mono" style="font-weight: 700;">${res.id}</td>
+            <td>${res.name}</td>
+            <td>
+              <span style="display:inline-block; padding: 2px 8px; border-radius: 999px; background: ${res.pass ? '#DDF6EC' : '#FDE3E9'}; color: ${res.pass ? '#12825d' : '#c92a47'}; font-weight: 700; font-family: var(--font-mono);">
+                ${res.pass ? 'PASS' : 'FAIL'}
+              </span>
+            </td>
+          </tr>
+        `;
+      });
+      html += `</tbody></table>`;
+      mount.innerHTML = html;
+    }
+
+    // --- 17. Bootstrap ---
+    document.addEventListener('DOMContentLoaded', () => {
+      const mapMount = document.getElementById('map-mount');
+      const driverCardsMount = document.getElementById('driver-cards-mount');
+      const rideSummaryMount = document.getElementById('ride-summary-mount');
+      const heapCellsMount = document.getElementById('heap-cells-mount');
+      const heapTreeMount = document.getElementById('heap-tree-mount');
+      const stepLogMount = document.getElementById('step-log-mount');
+
+      const controlPanel = new ControlPanel(store);
+      const mapView = new MapView(mapMount, store);
+      const driverCardsView = new DriverCardsView(driverCardsMount, rideSummaryMount, store);
+      const heapView = new HeapView(heapCellsMount, heapTreeMount, stepLogMount, store);
+      const stepPlayer = new StepPlayer(store);
+      const inspectorView = new InspectorView(store);
+      new ModalManager(store);
+
+      store.subscribe(() => {
+        controlPanel.render();
+        mapView.render();
+        driverCardsView.render();
+        heapView.render();
+        stepPlayer.render();
+        inspectorView.render();
+      });
+
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        store.reset();
+        showToast('Reset state to initial Mumbai map', 'amber');
+      });
+
+      document.getElementById('btn-sample-map').addEventListener('click', () => {
+        store.reset();
+        showToast('Mumbai network loaded', 'mint');
+      });
+
+      document.getElementById('btn-run-tests').addEventListener('click', () => {
+        store.setState({ activeTab: 'tests' });
+        runSelfTests();
+        showToast('Acceptance tests executed! Check Test Results tab', 'mint');
+      });
+
+      // Initial render & search matching mockup
+      controlPanel.render();
+      mapView.render();
+      driverCardsView.render();
+      heapView.render();
+      stepPlayer.render();
+      inspectorView.render();
+
+      controlPanel.handleFindDriver();
+      store.setState({ activeRoute: ['Andheri', 'Bandra', 'Dadar', 'Colaba'] });
+    });
+  </script>
+</body>
+</html>

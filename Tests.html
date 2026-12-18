@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>RideRoute — Standalone Test Suite Runner</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --bg: #F6F8FC;
+      --surface: #FFFFFF;
+      --border: #E2E8F2;
+      --text: #1E2A44;
+      --muted: #6B7A99;
+      --primary: #4C8DF6;
+      --mint: #3CCB9B;
+      --rose: #F2708A;
+      --font: 'Inter', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', Consolas, monospace;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 32px 20px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 860px;
+      width: 100%;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      font-size: 24px;
+      margin: 0 0 6px 0;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 14px;
+      margin: 0;
+    }
+
+    .summary-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      gap: 32px;
+      margin-bottom: 24px;
+      box-shadow: 0 1px 2px rgba(30,42,68,.06);
+    }
+
+    .metric {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .metric-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .passed-val { color: var(--mint); }
+    .failed-val { color: var(--rose); }
+
+    .suite-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 2px rgba(30,42,68,.06);
+    }
+
+    .suite-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .test-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid #EEF3FB;
+      font-size: 14px;
+    }
+
+    .test-row:last-child {
+      border-bottom: none;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      font-family: var(--font-mono);
+    }
+
+    .badge-pass {
+      background: #DDF6EC;
+      color: #12825d;
+    }
+
+    .badge-fail {
+      background: #FDE3E9;
+      color: #c92a47;
+    }
+
+    .error-msg {
+      color: var(--rose);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>RideRoute Test Suite Runner (Standalone)</h1>
+        <p class="subtitle">100% Offline | Double-Click Execution | Acceptance Tests T1 to T10</p>
+      </div>
+      <div>
+        <a href="RideRoute.html" style="color: var(--primary); text-decoration: none; font-weight: 600; font-size: 14px;">&larr; Open RideRoute Dashboard</a>
+      </div>
+    </div>
+
+    <div class="summary-card">
+      <div class="metric">
+        <span class="metric-value" id="total-val">0</span>
+        <span class="metric-label">Total Tests</span>
+      </div>
+      <div class="metric">
+        <span class="metric-value passed-val" id="passed-val">0</span>
+        <span class="metric-label">Passed</span>
+      </div>
+      <div class="metric">
+        <span class="metric-value failed-val" id="failed-val">0</span>
+        <span class="metric-label">Failed</span>
+      </div>
+    </div>
+
+    <div id="suites-container">Running tests...</div>
+  </div>
+
+  <script>
+    // Embedded Data Structures & Algorithms
+    class MinHeap {
+      constructor() { this.heap = []; this.counter = 0; }
+      push(key, value) { this.heap.push({ key, value, order: ++this.counter }); this._siftUp(this.heap.length - 1); }
+      pop() {
+        if (!this.heap.length) return null;
+        const root = this.heap[0];
+        const last = this.heap.pop();
+        if (this.heap.length) { this.heap[0] = last; this._siftDown(0); }
+        return root;
+      }
+      peek() { return this.heap.length ? this.heap[0] : null; }
+      size() { return this.heap.length; }
+      isEmpty() { return !this.heap.length; }
+      toArray() { return this.heap.map(e => ({ ...e })); }
+      _isHigherPriority(a, b) {
+        if (a.key < b.key) return true;
+        if (a.key > b.key) return false;
+        return a.order < b.order;
+      }
+      _siftUp(i) {
+        while (i > 0) {
+          const p = Math.floor((i - 1) / 2);
+          if (this._isHigherPriority(this.heap[i], this.heap[p])) {
+            const t = this.heap[i]; this.heap[i] = this.heap[p]; this.heap[p] = t; i = p;
+          } else break;
+        }
+      }
+      _siftDown(i) {
+        const len = this.heap.length;
+        while (true) {
+          const l = 2 * i + 1, r = 2 * i + 2;
+          let best = i;
+          if (l < len && this._isHigherPriority(this.heap[l], this.heap[best])) best = l;
+          if (r < len && this._isHigherPriority(this.heap[r], this.heap[best])) best = r;
+          if (best !== i) {
+            const t = this.heap[i]; this.heap[i] = this.heap[best]; this.heap[best] = t; i = best;
+          } else break;
+        }
+      }
+    }
+
+    class CityGraph {
+      constructor() { this.nameToId = new Map(); this.idToName = []; this.adjacency = []; }
+      addLocation(name) {
+        if (!name || typeof name !== 'string') return -1;
+        const lower = name.trim().toLowerCase();
+        if (this.nameToId.has(lower)) return this.nameToId.get(lower);
+        const id = this.idToName.length;
+        this.nameToId.set(lower, id);
+        this.idToName.push(name.trim());
+        this.adjacency.push([]);
+        return id;
+      }
+      addRoad(a, b, km) {
+        const d = Number(km);
+        if (d <= 0 || !Number.isFinite(d)) return false;
+        const u = this.addLocation(a), v = this.addLocation(b);
+        if (u === -1 || v === -1 || u === v) return false;
+        const ex = this.adjacency[u].find(e => e.to === v);
+        if (ex) { ex.km = d; const ey = this.adjacency[v].find(e => e.to === u); if (ey) ey.km = d; return true; }
+        this.adjacency[u].push({ to: v, km: d });
+        this.adjacency[v].push({ to: u, km: d });
+        return true;
+      }
+      neighbors(id) { return (id >= 0 && id < this.adjacency.length) ? this.adjacency[id].map(e => ({ ...e })) : []; }
+      find(name) { return (name && this.nameToId.has(name.trim().toLowerCase())) ? this.nameToId.get(name.trim().toLowerCase()) : -1; }
+      nameOf(id) { return (id >= 0 && id < this.idToName.length) ? this.idToName[id] : null; }
+      count() { return this.idToName.length; }
+    }
+
+    const sampleMap = {
+      locations: ["Borivali", "Andheri", "Juhu", "Powai", "Bandra", "Kurla", "Ghatkopar", "Dadar", "Worli", "Colaba"],
+      roads: [
+        { a: "Andheri", b: "Juhu", km: 4 }, { a: "Andheri", b: "Bandra", km: 8 },
+        { a: "Andheri", b: "Powai", km: 7 }, { a: "Andheri", b: "Borivali", km: 12 },
+        { a: "Bandra", b: "Dadar", km: 6 }, { a: "Bandra", b: "Kurla", km: 5 },
+        { a: "Dadar", b: "Kurla", km: 7 }, { a: "Dadar", b: "Worli", km: 4 },
+        { a: "Dadar", b: "Colaba", km: 12 }, { a: "Worli", b: "Colaba", km: 9 },
+        { a: "Kurla", b: "Ghatkopar", km: 4 }, { a: "Powai", b: "Ghatkopar", km: 6 }
+      ],
+      drivers: [
+        { id: 1, name: "Ramesh", at: "Bandra", rating: 4.5, available: true },
+        { id: 2, name: "Suresh", at: "Kurla", rating: 4.8, available: true },
+        { id: 3, name: "Imran", at: "Juhu", rating: 4.2, available: true },
+        { id: 4, name: "Priya", at: "Dadar", rating: 4.9, available: true },
+        { id: 5, name: "Karan", at: "Powai", rating: 3.9, available: true },
+        { id: 6, name: "Neha", at: "Worli", rating: 4.6, available: true }
+      ]
+    };
+
+    function runDijkstra(graph, src) {
+      const n = graph.count();
+      const dist = new Array(n).fill(Infinity);
+      const parent = new Array(n).fill(-1);
+      const finalized = new Array(n).fill(false);
+      const pq = new MinHeap();
+      dist[src] = 0;
+      pq.push(0, src);
+
+      while (!pq.isEmpty()) {
+        const top = pq.pop();
+        const u = top.value;
+        if (finalized[u]) continue;
+        finalized[u] = true;
+        for (const e of graph.neighbors(u)) {
+          const v = e.to;
+          if (!finalized[v] && dist[u] + e.km < dist[v]) {
+            dist[v] = dist[u] + e.km;
+            parent[v] = u;
+            pq.push(dist[v], v);
+          }
+        }
+      }
+      return { dist, parent };
+    }
+
+    function rankDrivers(graph, drivers, pickup, opts = {}) {
+      const mode = opts.mode || 'nearest', k = opts.k || 3;
+      const pid = graph.find(pickup);
+      if (pid === -1) return { error: 'Location not found.', ranked: [] };
+
+      const { dist, parent } = runDijkstra(graph, pid);
+      const cands = [];
+      for (const d of drivers) {
+        if (!d.available) continue;
+        const lid = graph.find(d.at);
+        if (lid === -1 || dist[lid] >= 1e8) continue;
+        const score = dist[lid] + (5 - d.rating);
+        const key = mode === 'nearest' ? dist[lid] : score;
+        cands.push({ driver: d, locId: lid, dist: dist[lid], score, key });
+      }
+
+      if (!cands.length) return { error: 'No available driver can reach this location.', ranked: [] };
+
+      const h = new MinHeap();
+      cands.forEach(c => h.push(c.key, c));
+      const ranked = [];
+      const count = mode === 'nearest' ? 1 : Math.min(k, h.size());
+      for (let i = 1; i <= count; i++) {
+        const item = h.pop()?.value;
+        if (item) {
+          // route driver to pickup
+          const r = [];
+          let cur = item.locId;
+          while (cur !== -1 && cur !== undefined) {
+            r.push(graph.nameOf(cur));
+            if (cur === pid) break;
+            cur = parent[cur];
+          }
+          ranked.push({ rank: i, name: item.driver.name, at: item.driver.at, distance: item.dist, score: item.score, route: r });
+        }
+      }
+      return { ranked, dist, parent };
+    }
+
+    function bookRide(graph, drivers, pickup, dest) {
+      if (pickup === dest) return { success: false, error: 'Pickup and destination cannot be the same.' };
+      const res = rankDrivers(graph, drivers, pickup, { mode: 'nearest' });
+      if (res.error || !res.ranked?.length) return { success: false, error: res.error || 'No driver' };
+      const did = graph.find(dest);
+      const d = res.dist[did];
+      const fare = 30 + 12 * d;
+      const r = [];
+      let cur = did;
+      while (cur !== -1 && cur !== undefined) {
+        r.push(graph.nameOf(cur));
+        if (cur === graph.find(pickup)) break;
+        cur = res.parent[cur];
+      }
+      r.reverse();
+      return { success: true, driver: res.ranked[0], tripDistance: d, fare, tripRoute: r };
+    }
+
+    // Mini Test Framework
+    const suites = [];
+    let currentSuite = null;
+
+    function describe(name, fn) {
+      const s = { name, tests: [] };
+      suites.push(s);
+      currentSuite = s;
+      fn();
+    }
+
+    function it(name, fn) {
+      currentSuite.tests.push({ name, fn });
+    }
+
+    function assert(cond, msg = 'Assertion failed') { if (!cond) throw new Error(msg); }
+    function assertEqual(a, b, msg = '') { if (a !== b) throw new Error(`${msg ? msg + ': ' : ''}Expected ${b} but got ${a}`); }
+
+    // Define Tests
+    describe('MinHeap Invariant & Operations', () => {
+      it('initializes empty and handles single element', () => {
+        const h = new MinHeap();
+        assert(h.isEmpty());
+        h.push(5, 'A');
+        assertEqual(h.size(), 1);
+        assertEqual(h.pop().value, 'A');
+        assert(h.isEmpty());
+      });
+
+      it('extracts min elements in sorted order', () => {
+        const h = new MinHeap();
+        [15, 8, 20, 2, 10].forEach(k => h.push(k, k));
+        const res = [];
+        while (!h.isEmpty()) res.push(h.pop().key);
+        assertEqual(JSON.stringify(res), JSON.stringify([2, 8, 10, 15, 20]));
+      });
+
+      it('tie-breaking preserves insertion order', () => {
+        const h = new MinHeap();
+        h.push(5, 'first');
+        h.push(5, 'second');
+        assertEqual(h.pop().value, 'first');
+        assertEqual(h.pop().value, 'second');
+      });
+    });
+
+    describe('Acceptance Tests (T1 to T10)', () => {
+      function setup() {
+        const g = new CityGraph();
+        sampleMap.locations.forEach(l => g.addLocation(l));
+        sampleMap.roads.forEach(r => g.addRoad(r.a, r.b, r.km));
+        const d = JSON.parse(JSON.stringify(sampleMap.drivers));
+        return { g, d };
+      }
+
+      it('T1: Nearest driver, pickup Andheri -> Imran (Juhu), 4 km', () => {
+        const { g, d } = setup();
+        const r = rankDrivers(g, d, 'Andheri', { mode: 'nearest' });
+        assertEqual(r.ranked[0].name, 'Imran');
+        assertEqual(r.ranked[0].distance, 4);
+      });
+
+      it('T2: Top-3, pickup Andheri -> Imran 4.80, Karan 8.10, Ramesh 8.50', () => {
+        const { g, d } = setup();
+        const r = rankDrivers(g, d, 'Andheri', { mode: 'top-k', k: 3 });
+        assertEqual(r.ranked[0].name, 'Imran');
+        assertEqual(r.ranked[1].name, 'Karan');
+        assertEqual(r.ranked[2].name, 'Ramesh');
+      });
+
+      it('T3: Nearest driver, pickup Colaba -> Neha (Worli), 9 km', () => {
+        const { g, d } = setup();
+        const r = rankDrivers(g, d, 'Colaba', { mode: 'nearest' });
+        assertEqual(r.ranked[0].name, 'Neha');
+        assertEqual(r.ranked[0].distance, 9);
+      });
+
+      it('T4: Book ride Andheri to Colaba -> Imran, 26 km, Rs. 342', () => {
+        const { g, d } = setup();
+        const r = bookRide(g, d, 'Andheri', 'Colaba');
+        assert(r.success);
+        assertEqual(r.tripDistance, 26);
+        assertEqual(r.fare, 342);
+      });
+
+      it('T5: Book ride Bandra to Ghatkopar -> Ramesh, 9 km, Rs. 138', () => {
+        const { g, d } = setup();
+        const r = bookRide(g, d, 'Bandra', 'Ghatkopar');
+        assert(r.success);
+        assertEqual(r.tripDistance, 9);
+        assertEqual(r.fare, 138);
+      });
+
+      it('T6: Pickup Ghatkopar; Suresh busy; add Vikram (1.0) @ Kurla', () => {
+        const { g, d } = setup();
+        d.find(x => x.name === 'Suresh').available = false;
+        d.push({ id: 99, name: 'Vikram', at: 'Kurla', rating: 1.0, available: true });
+        const near = rankDrivers(g, d, 'Ghatkopar', { mode: 'nearest' });
+        const top = rankDrivers(g, d, 'Ghatkopar', { mode: 'top-k', k: 3 });
+        assertEqual(near.ranked[0].name, 'Vikram');
+        assertEqual(top.ranked[0].name, 'Karan');
+        assertEqual(top.ranked[1].name, 'Vikram');
+      });
+
+      it('T7: All drivers busy, pickup Andheri -> handled gracefully', () => {
+        const { g, d } = setup();
+        d.forEach(x => (x.available = false));
+        const r = rankDrivers(g, d, 'Andheri');
+        assertEqual(r.error, 'No available driver can reach this location.');
+      });
+
+      it('T8: Isolated Airport with driver Zed -> Zed ignored, Imran returned', () => {
+        const { g, d } = setup();
+        g.addLocation('Airport');
+        d.push({ id: 100, name: 'Zed', at: 'Airport', rating: 5.0, available: true });
+        const r = rankDrivers(g, d, 'Andheri', { mode: 'nearest' });
+        assertEqual(r.ranked[0].name, 'Imran');
+      });
+
+      it('T9: Unknown pickup name -> handled', () => {
+        const { g, d } = setup();
+        const r = rankDrivers(g, d, 'UnknownCity');
+        assertEqual(r.error, 'Location not found.');
+      });
+
+      it('T10: Pickup equals destination -> booking rejected', () => {
+        const { g, d } = setup();
+        const r = bookRide(g, d, 'Andheri', 'Andheri');
+        assert(!r.success);
+      });
+    });
+
+    // Run & Display
+    let total = 0, passed = 0, failed = 0;
+    const container = document.getElementById('suites-container');
+    container.innerHTML = '';
+
+    suites.forEach(suite => {
+      const card = document.createElement('div');
+      card.className = 'suite-card';
+      let html = `<div class="suite-title">${suite.name}</div>`;
+
+      suite.tests.forEach(test => {
+        total++;
+        let isPass = true, err = '';
+        try {
+          test.fn();
+          passed++;
+        } catch (e) {
+          isPass = false;
+          err = e.message;
+          failed++;
+        }
+
+        html += `
+          <div class="test-row">
+            <div>
+              <span>${test.name}</span>
+              ${err ? `<div class="error-msg">${err}</div>` : ''}
+            </div>
+            <span class="badge ${isPass ? 'badge-pass' : 'badge-fail'}">
+              ${isPass ? 'PASS' : 'FAIL'}
+            </span>
+          </div>
+        `;
+      });
+
+      card.innerHTML = html;
+      container.appendChild(card);
+    });
+
+    document.getElementById('total-val').textContent = total;
+    document.getElementById('passed-val').textContent = passed;
+    document.getElementById('failed-val').textContent = failed;
+  </script>
+</body>
+</html>

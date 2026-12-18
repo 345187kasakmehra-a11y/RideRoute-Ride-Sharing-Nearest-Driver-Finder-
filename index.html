@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RideRoute — Ride-Sharing Nearest Driver Finder</title>
+  <meta name="description" content="Visual Dijkstra and Min-Heap interactive ride-sharing dashboard">
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <div class="brand-section">
+        <div class="brand-logo" aria-hidden="true">R</div>
+        <div class="brand-info">
+          <h1 class="brand-name">RideRoute</h1>
+          <span class="brand-subtitle">Nearest Driver Finder | Graph + Min-Heap + Dijkstra</span>
+        </div>
+      </div>
+      <div class="top-bar-actions">
+        <button id="btn-sample-map" class="btn-chip" title="Reload Mumbai Sample Map">Sample map: Mumbai</button>
+        <button id="btn-add-item" class="btn-outline-sm" title="Add location, road or driver">+ Add Data</button>
+        <a href="../tests/index.html" class="btn-outline-sm" title="Open Test Suite">Tests</a>
+        <button id="btn-reset" class="btn-outline-sm" title="Reset state">Reset</button>
+      </div>
+    </header>
+
+    <!-- Main Grid -->
+    <main class="dashboard-grid">
+      <div class="main-columns">
+        <!-- Left Panel: Ride Request Form -->
+        <section class="panel-card left-panel" aria-labelledby="request-title">
+          <div class="card-header">
+            <h2 id="request-title" class="card-title">Ride request</h2>
+          </div>
+
+          <div class="form-group">
+            <label for="pickup-select" class="form-label">Pickup</label>
+            <div class="select-wrapper">
+              <select id="pickup-select" class="custom-select" aria-label="Pickup location"></select>
+              <span class="select-arrow" aria-hidden="true">▼</span>
+            </div>
+            <div id="pickup-error" class="field-error" role="alert"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="dest-select" class="form-label">Destination</label>
+            <div class="select-wrapper">
+              <select id="dest-select" class="custom-select" aria-label="Destination location"></select>
+              <span class="select-arrow" aria-hidden="true">▼</span>
+            </div>
+            <div id="dest-error" class="field-error" role="alert"></div>
+          </div>
+
+          <div class="form-group">
+            <span class="form-label">Mode</span>
+            <div class="segmented-control" role="radiogroup" aria-label="Search mode">
+              <button type="button" id="mode-nearest" class="segment-btn active" role="radio" aria-checked="true">Nearest</button>
+              <button type="button" id="mode-topk" class="segment-btn" role="radio" aria-checked="false">Top-K</button>
+            </div>
+          </div>
+
+          <div class="form-group" id="k-stepper-group">
+            <span class="form-label">Drivers to show (K)</span>
+            <div class="stepper">
+              <button type="button" id="k-decrement" class="stepper-btn" aria-label="Decrease K">−</button>
+              <span id="k-value" class="stepper-value">3</span>
+              <button type="button" id="k-increment" class="stepper-btn" aria-label="Increase K">+</button>
+            </div>
+          </div>
+
+          <div class="btn-group">
+            <button type="button" id="btn-find-driver" class="btn btn-primary">Find driver</button>
+            <div class="btn-row">
+              <button type="button" id="btn-step-dijkstra" class="btn btn-secondary">Step Dijkstra</button>
+              <button type="button" id="btn-book-ride" class="btn btn-mint" disabled>Book ride</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Centre Panel: City Map -->
+        <section class="panel-card center-panel" aria-labelledby="map-title">
+          <div class="card-header">
+            <h2 id="map-title" class="card-title">City map</h2>
+            <div class="map-legend" aria-label="Map legend">
+              <div class="legend-item"><span class="legend-dot pickup"></span> Pickup</div>
+              <div class="legend-item"><span class="legend-dot dest"></span> Dest.</div>
+              <div class="legend-item"><span class="legend-dot explored"></span> Explored</div>
+              <div class="legend-item"><span class="legend-dot route"></span> Route</div>
+              <div class="legend-item"><span class="legend-pin driver"></span> Driver</div>
+            </div>
+          </div>
+          <div id="map-mount" class="svg-map-container" aria-label="Interactive City Graph Map"></div>
+        </section>
+
+        <!-- Right Panel: Ranked Drivers & Ride Summary -->
+        <section class="panel-card right-panel" aria-labelledby="drivers-title">
+          <div class="card-header">
+            <h2 id="drivers-title" class="card-title">Ranked drivers</h2>
+          </div>
+          <div id="driver-cards-mount" class="driver-cards-list" aria-live="polite"></div>
+          <div id="ride-summary-mount"></div>
+        </section>
+      </div>
+
+      <!-- Bottom Inspector Panel -->
+      <section class="panel-card inspector-panel" aria-labelledby="inspector-heading">
+        <h2 id="inspector-heading" class="visually-hidden" style="display:none">Algorithm Inspector</h2>
+        <div class="inspector-header">
+          <div class="inspector-tabs" role="tablist">
+            <button type="button" class="tab-btn active" data-tab="heap" role="tab" aria-selected="true">Min-Heap</button>
+            <button type="button" class="tab-btn" data-tab="table" role="tab" aria-selected="false">Dijkstra table</button>
+            <button type="button" class="tab-btn" data-tab="drivers" role="tab" aria-selected="false">Drivers</button>
+            <button type="button" class="tab-btn" data-tab="complexity" role="tab" aria-selected="false">Complexity</button>
+          </div>
+
+          <div class="step-controls" id="step-controls-mount">
+            <span class="step-counter" id="step-counter-text">Step 0 of 0</span>
+            <div class="step-btn-group">
+              <button type="button" id="step-first" class="step-btn" title="First step" aria-label="First step">|&lt;</button>
+              <button type="button" id="step-prev" class="step-btn" title="Previous step" aria-label="Previous step">&lt;</button>
+              <button type="button" id="step-play" class="step-btn" title="Play/Pause animation" aria-label="Play/Pause">&#9658;</button>
+              <button type="button" id="step-next" class="step-btn highlight" title="Next step" aria-label="Next step">&gt;</button>
+              <button type="button" id="step-last" class="step-btn" title="Last step" aria-label="Last step">&gt;|</button>
+            </div>
+            <label for="step-speed" style="font-size: 11px; color: var(--muted); display:flex; align-items:center; gap:4px;">
+              Speed
+              <select id="step-speed" style="padding: 2px 6px; border-radius: 6px; border: 1px solid var(--border); font-size: 11px;">
+                <option value="1200">0.5x</option>
+                <option value="700" selected>1.0x</option>
+                <option value="350">2.0x</option>
+                <option value="150">3.0x</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div id="heap-tab-content" class="tab-content active" role="tabpanel">
+          <div class="heap-array-view">
+            <div class="heap-section-title" id="heap-array-title">Heap Array (after popping Andheri)</div>
+            <div class="heap-array-cells" id="heap-cells-mount"></div>
+            <div class="heap-subtext" id="heap-subtext">Min at the root [0] is processed next</div>
+          </div>
+
+          <div class="heap-tree-view">
+            <div class="heap-section-title">Tree View</div>
+            <div class="tree-svg-wrapper" id="heap-tree-mount"></div>
+          </div>
+
+          <div class="step-log-view" id="step-log-mount">
+            <div class="step-log-line muted">Search not initiated yet. Click Find driver or Step Dijkstra.</div>
+          </div>
+        </div>
+
+        <div id="table-tab-content" class="tab-content" role="tabpanel">
+          <div class="table-container" id="dijkstra-table-mount"></div>
+        </div>
+
+        <div id="drivers-tab-content" class="tab-content" role="tabpanel">
+          <div class="table-container" id="drivers-manage-mount"></div>
+        </div>
+
+        <div id="complexity-tab-content" class="tab-content" role="tabpanel">
+          <div class="table-container" id="complexity-table-mount"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal Container -->
+  <div id="modal-overlay" class="modal-overlay" aria-hidden="true">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <h3 id="modal-title" class="modal-title">Add Graph Data</h3>
+      <div id="modal-content"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Main ES Module Script -->
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
